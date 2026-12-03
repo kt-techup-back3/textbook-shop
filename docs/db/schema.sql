@@ -5,11 +5,11 @@
 -- 주의: 아래 DROP 문은 기존 테이블과 데이터를 모두 삭제합니다.
 --       로컬 개발 DB에서만 실행하세요.
 
-CREATE DATABASE IF NOT EXISTS textbook
+CREATE DATABASE IF NOT EXISTS textbook_shop
     DEFAULT CHARACTER SET utf8mb4
     COLLATE utf8mb4_0900_ai_ci;
 
-USE textbook;
+USE textbook_shop;
 
 -- 재실행용 (FK 참조 순서의 역순으로 삭제)
 DROP TABLE IF EXISTS reviews;
