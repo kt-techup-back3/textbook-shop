@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: textbook-shop
+  profiles:
+    active: local   # application-local.yml(내 PC 전용 비밀번호 파일)을 함께 읽어요
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/textbook_shop?createDatabaseIfNotExist=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    username: root
+    password: ${DB_PASSWORD:}   # 실제 비밀번호는 application-local.yml에 적어요
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: 8080
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

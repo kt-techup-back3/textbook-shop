@@ -1,0 +1,6 @@
+# 이 파일을 복사해서 이름을 application-local.yml 로 바꾼 뒤 내 MySQL 정보를 적어 주세요.
+# application-local.yml 은 .gitignore 에 있어서 GitHub에 올라가지 않아요.
+spring:
+  datasource:
+    username: root
+    password: 여기에_내_MySQL_비밀번호

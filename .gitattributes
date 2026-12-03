@@ -1,0 +1,5 @@
+# 줄바꿈 통일 (Windows·Mac 섞여도 gradlew가 깨지지 않게)
+* text=auto
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
