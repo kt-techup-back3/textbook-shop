@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [ "main", "develop" ]
+  pull_request:
+    branches: [ "main", "develop" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 코드 받기
+        uses: actions/checkout@v4
+
+      - name: 프로젝트 확인
+        id: check
+        run: |
+          if [ -f ./gradlew ]; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; echo "아직 Spring Boot 프로젝트가 없어서 빌드를 건너뜁니다."; fi
+
+      - name: Java 21 설치
+        if: steps.check.outputs.exists == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: 빌드 & 테스트
+        if: steps.check.outputs.exists == 'true'
+        run: |
+          chmod +x ./gradlew
+          ./gradlew build
