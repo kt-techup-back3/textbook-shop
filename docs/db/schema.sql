@@ -1,0 +1,83 @@
+-- 과정·교재·리뷰 DB 설계 초안
+-- KT Cloud TECH UP 백엔드 3조
+-- MySQL 8.0.16 이상 (CHECK 제약 적용 기준)
+--
+-- 주의: 아래 DROP 문은 기존 테이블과 데이터를 모두 삭제합니다.
+--       로컬 개발 DB에서만 실행하세요.
+
+CREATE DATABASE IF NOT EXISTS textbook
+    DEFAULT CHARACTER SET utf8mb4
+    COLLATE utf8mb4_0900_ai_ci;
+
+USE textbook;
+
+-- 재실행용 (FK 참조 순서의 역순으로 삭제)
+DROP TABLE IF EXISTS reviews;
+DROP TABLE IF EXISTS course_books;
+DROP TABLE IF EXISTS books;
+DROP TABLE IF EXISTS courses;
+DROP TABLE IF EXISTS members;
+
+-- 회원 (임시: 리뷰 FK 연결용, 회원 담당 확정 후 교체)
+CREATE TABLE members (
+    member_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '회원 ID',
+    PRIMARY KEY (member_id)
+);
+
+-- 과정
+CREATE TABLE courses (
+    course_id   BIGINT        NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '과정 ID',
+    name        VARCHAR(100)  NOT NULL COMMENT '과정명',
+    category    VARCHAR(50)   NOT NULL COMMENT '과정 분류 (BACKEND, CLOUD, AI, FRONTEND, DATABASE, DEVOPS)',
+    description VARCHAR(4000) COMMENT '과정 설명',
+    is_active   BOOLEAN       NOT NULL DEFAULT TRUE COMMENT '활성 여부',
+    created_at  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성 일시',
+    updated_at  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시'
+);
+
+-- 교재
+CREATE TABLE books (
+    book_id        BIGINT        NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '교재 ID',
+    title          VARCHAR(200)  NOT NULL COMMENT '교재명',
+    author         VARCHAR(100)  NOT NULL COMMENT '저자',
+    publisher      VARCHAR(100)  COMMENT '출판사',
+    isbn           VARCHAR(13)   UNIQUE COMMENT 'ISBN-13, 하이픈 제외 13자리, 체크디지트 검증',
+    category       VARCHAR(50)   NOT NULL COMMENT '교재 분류',
+    description    VARCHAR(4000) COMMENT '교재 설명',
+    price          INT           NOT NULL CHECK (price >= 0) COMMENT '원화 판매 가격',
+    stock_quantity INT           NOT NULL CHECK (stock_quantity >= 0) COMMENT '재고 수량',
+    image_url      VARCHAR(500)  COMMENT '표지 이미지 URL',
+    status         VARCHAR(20)   NOT NULL COMMENT '판매 상태 (ON_SALE, SOLD_OUT, INACTIVE)',
+    created_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성 일시',
+    updated_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
+    CONSTRAINT chk_books_status_stock CHECK (
+        status = 'INACTIVE'
+        OR (status = 'ON_SALE' AND stock_quantity > 0)
+        OR (status = 'SOLD_OUT' AND stock_quantity = 0)
+    )
+);
+
+-- 과정·교재 연결 (N:M)
+CREATE TABLE course_books (
+    course_id   BIGINT  NOT NULL COMMENT '과정 ID',
+    book_id     BIGINT  NOT NULL COMMENT '교재 ID',
+    is_required BOOLEAN NOT NULL DEFAULT FALSE COMMENT '필수 교재 여부',
+    PRIMARY KEY (course_id, book_id),
+    INDEX idx_course_books_book_id (book_id),
+    CONSTRAINT fk_course_books_course FOREIGN KEY (course_id) REFERENCES courses (course_id),
+    CONSTRAINT fk_course_books_book   FOREIGN KEY (book_id)   REFERENCES books (book_id)
+);
+
+-- 리뷰
+CREATE TABLE reviews (
+    review_id  BIGINT        NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '리뷰 ID',
+    book_id    BIGINT        NOT NULL COMMENT '교재 ID',
+    member_id  BIGINT        NOT NULL COMMENT '회원 ID',
+    rating     TINYINT       NOT NULL CHECK (rating BETWEEN 1 AND 5) COMMENT '평점 1~5',
+    content    VARCHAR(4000) NOT NULL COMMENT '리뷰 내용',
+    created_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '작성 일시',
+    updated_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
+    CONSTRAINT uq_reviews_book_member UNIQUE (book_id, member_id),
+    CONSTRAINT fk_reviews_book   FOREIGN KEY (book_id)   REFERENCES books (book_id),
+    CONSTRAINT fk_reviews_member FOREIGN KEY (member_id) REFERENCES members (member_id)
+);
