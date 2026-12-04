@@ -188,10 +188,11 @@ public class CartService {
     // 판매 상태 및 재고 검증 공통 메서드
     private void validateStock(Book book, int requestQuantity) {
         if (book.getStatus() != Book.Status.ON_SALE) {
-            throw new CustomException(ErrorCode.OUT_OF_STOCK);
+            throw new CustomException(ErrorCode.BOOK_NOT_ON_SALE);
         }
         if (requestQuantity > book.getStockQuantity()) {
             throw new CustomException(ErrorCode.OUT_OF_STOCK);
         }
     }
+
 }
