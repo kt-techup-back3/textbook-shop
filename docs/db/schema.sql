@@ -12,16 +12,16 @@ CREATE DATABASE IF NOT EXISTS textbook_shop
 USE textbook_shop;
 
 -- 재실행용 (FK 참조 순서의 역순으로 삭제)
-DROP TABLE IF EXISTS cart_item;
-DROP TABLE IF EXISTS cart;
+DROP TABLE IF EXISTS cart_items;
+DROP TABLE IF EXISTS carts;
 DROP TABLE IF EXISTS reviews;
 DROP TABLE IF EXISTS course_books;
 DROP TABLE IF EXISTS books;
 DROP TABLE IF EXISTS courses;
-DROP TABLE IF EXISTS member;
+DROP TABLE IF EXISTS members;
 
 -- 회원
-CREATE TABLE member (
+CREATE TABLE members (
     id         BIGINT       NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '회원 ID',
     email      VARCHAR(100) NOT NULL UNIQUE COMMENT '이메일 (로그인 ID)',
     password   VARCHAR(255) NOT NULL COMMENT '비밀번호 (BCrypt 암호화)',
@@ -86,20 +86,20 @@ CREATE TABLE reviews (
     updated_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
     CONSTRAINT uq_reviews_book_member UNIQUE (book_id, member_id),
     CONSTRAINT fk_reviews_book   FOREIGN KEY (book_id)   REFERENCES books (book_id),
-    CONSTRAINT fk_reviews_member FOREIGN KEY (member_id) REFERENCES member (id)
+    CONSTRAINT fk_reviews_member FOREIGN KEY (member_id) REFERENCES members (id)
 );
 
 -- 장바구니 (회원당 1개)
-CREATE TABLE cart (
+CREATE TABLE carts (
     cart_id    BIGINT    NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '장바구니 ID',
     member_id  BIGINT    NOT NULL UNIQUE COMMENT '회원 ID (1인 1장바구니)',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성 일시',
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
-    CONSTRAINT fk_cart_member FOREIGN KEY (member_id) REFERENCES member (id)
+    CONSTRAINT fk_cart_member FOREIGN KEY (member_id) REFERENCES members (id)
 );
 
 -- 장바구니 상품
-CREATE TABLE cart_item (
+CREATE TABLE cart_items (
     cart_item_id BIGINT    NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '장바구니 상품 ID',
     cart_id      BIGINT    NOT NULL COMMENT '장바구니 ID',
     book_id      BIGINT    NOT NULL COMMENT '교재 ID',
@@ -107,7 +107,7 @@ CREATE TABLE cart_item (
     created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '담은 일시',
     updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
     CONSTRAINT uq_cart_item_cart_book UNIQUE (cart_id, book_id),
-    CONSTRAINT fk_cart_item_cart FOREIGN KEY (cart_id) REFERENCES cart (cart_id),
+    CONSTRAINT fk_cart_item_cart FOREIGN KEY (cart_id) REFERENCES carts (cart_id),
     CONSTRAINT fk_cart_item_book FOREIGN KEY (book_id) REFERENCES books (book_id)
 );
 
