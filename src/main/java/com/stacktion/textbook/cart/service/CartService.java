@@ -1,5 +1,10 @@
 package com.stacktion.textbook.cart.service;
 
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.stacktion.textbook.book.entity.Book;
 import com.stacktion.textbook.book.repository.BookRepository;
 import com.stacktion.textbook.cart.dto.CartAddRequest;
@@ -11,13 +16,11 @@ import com.stacktion.textbook.cart.repository.CartItemRepository;
 import com.stacktion.textbook.cart.repository.CartRepository;
 import com.stacktion.textbook.global.exception.CustomException;
 import com.stacktion.textbook.global.exception.ErrorCode;
-import com.stacktion.textbook.member.Member;
-import com.stacktion.textbook.member.MemberRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.stacktion.textbook.member.entity.Member;
+import com.stacktion.textbook.member.repository.MemberRepository;
 
-import java.util.List;
+
+import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
