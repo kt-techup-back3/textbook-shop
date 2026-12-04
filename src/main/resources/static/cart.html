@@ -2,53 +2,44 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>장바구니 - STACKTION</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', -apple-system, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
     body { background: #f4f6f8; color: #1e293b; padding-bottom: 60px; }
     .container { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
-
     .dev-bar { background: #0f172a; color: #f8fafc; padding: 12px 0; font-size: 13px; }
     .dev-inner { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .dev-input { padding: 6px 10px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 12px; }
     .dev-btn { padding: 6px 12px; border-radius: 6px; border: none; background: #3b82f6; color: #fff; font-weight: 700; cursor: pointer; font-size: 12px; }
     .dev-btn.green { background: #10b981; }
-
     header { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 18px 0; margin-bottom: 24px; }
     .header-inner { display: flex; justify-content: space-between; align-items: center; }
     .logo { font-size: 24px; font-weight: 800; color: #0f172a; }
     .logo span { color: #2563eb; }
     .steps { font-size: 13px; color: #94a3b8; font-weight: 600; }
     .steps strong { color: #2563eb; font-weight: 800; }
-
     .cart-layout { display: grid; grid-template-columns: 1.85fr 1fr; gap: 24px; align-items: start; }
-
     .control-bar { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 20px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
     .check-all-label { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; cursor: pointer; }
     .action-btns { display: flex; gap: 8px; }
     .btn-sm { padding: 6px 12px; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; font-size: 12px; font-weight: 600; color: #475569; cursor: pointer; }
-    .btn-sm:hover { background: #f8fafc; }
-
     .shipping-banner { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; padding: 12px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 14px; display: flex; justify-content: space-between; }
-
     .item-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 12px; display: flex; gap: 16px; align-items: flex-start; position: relative; }
     .item-card.sold-out { opacity: 0.65; background: #f8fafc; }
     .item-chk { margin-top: 6px; width: 18px; height: 18px; accent-color: #2563eb; cursor: pointer; }
-    .book-thumb { width: 76px; height: 102px; background: #1e3a8a; color: #fff; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; text-align: center; padding: 6px; flex-shrink: 0; font-weight: 700; }
+    .book-thumb { width: 82px; height: 110px; background: #1e3a8a; color: #fff; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; text-align: center; flex-shrink: 0; font-weight: 700; overflow: hidden; border: 1px solid #e2e8f0; }
+    .book-thumb img { width: 100%; height: 100%; object-fit: cover; }
     .item-body { flex: 1; }
     .badge-delivery { display: inline-block; font-size: 11px; font-weight: 700; color: #059669; background: #ecfdf5; padding: 2px 7px; border-radius: 4px; margin-bottom: 6px; }
     .badge-soldout { display: inline-block; font-size: 11px; font-weight: 700; color: #dc2626; background: #fef2f2; padding: 2px 7px; border-radius: 4px; margin-bottom: 6px; }
     .item-title { font-size: 16px; font-weight: 700; color: #0f172a; margin-bottom: 6px; }
     .item-price { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 12px; }
-
     .qty-row { display: flex; justify-content: space-between; align-items: center; }
     .qty-box { display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; background: #fff; }
     .qty-box button { width: 30px; height: 30px; border: none; background: #f8fafc; font-weight: 700; cursor: pointer; }
     .qty-box span { padding: 0 14px; font-size: 14px; font-weight: 700; }
     .item-subtotal { font-size: 16px; font-weight: 800; color: #1e293b; }
     .btn-del-one { position: absolute; top: 16px; right: 16px; border: none; background: none; color: #94a3b8; font-size: 13px; cursor: pointer; }
-
     .summary-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; position: sticky; top: 20px; }
     .summary-title { font-size: 18px; font-weight: 800; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #f1f5f9; }
     .summary-row { display: flex; justify-content: space-between; font-size: 14px; color: #475569; margin-bottom: 12px; }
@@ -56,38 +47,26 @@
     .summary-total span { font-size: 15px; font-weight: 700; }
     .summary-total strong { font-size: 24px; font-weight: 800; color: #2563eb; }
     .btn-checkout { width: 100%; background: #2563eb; color: #fff; border: none; border-radius: 8px; padding: 16px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 20px; }
-    .btn-checkout:hover { background: #1d4ed8; }
-
-    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 100; align-items: center; justify-content: center; }
-    .modal-backdrop.open { display: flex; }
-    .modal-box { background: #fff; border-radius: 14px; width: 100%; max-width: 440px; padding: 26px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
-    .modal-title { font-size: 19px; font-weight: 800; margin-bottom: 14px; }
-    .modal-info { background: #f8fafc; border-radius: 8px; padding: 14px; font-size: 13px; line-height: 1.7; margin-bottom: 18px; }
-    .modal-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .btn-cancel { padding: 12px; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; font-weight: 700; cursor: pointer; }
-    .btn-pay-ok { padding: 12px; border: none; background: #16a34a; color: #fff; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    .empty-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 60px 20px; text-align: center; color: #64748b; font-size: 15px; }
   </style>
 </head>
 <body>
-
   <div class="dev-bar">
     <div class="container dev-inner">
       <span>🔑 JWT 토큰:</span>
       <input type="text" id="jwtTokenInput" class="dev-input" style="width:280px;" placeholder="로그인 후 발급받은 Bearer 토큰 붙여넣기" />
       <button type="button" class="dev-btn" onclick="saveTokenAndLoad()">토큰 적용 및 조회</button>
       <span style="margin-left:10px;">📚 테스트 담기:</span>
-      <input type="number" id="testBookId" class="dev-input" style="width:75px;" value="1" min="1" placeholder="교재ID" />
+      <input type="number" id="testBookId" class="dev-input" style="width:75px;" value="2" min="1" />
       <button type="button" class="dev-btn green" onclick="testAddBook()">+ 1권 담기</button>
     </div>
   </div>
-
   <header>
     <div class="container header-inner">
       <div class="logo">STACK<span>TION</span> 장바구니</div>
       <div class="steps">01 교재선택 &gt; <strong>02 장바구니</strong> &gt; 03 주문/결제 &gt; 04 주문완료</div>
     </div>
   </header>
-
   <main class="container cart-layout">
     <div>
       <div class="control-bar">
@@ -100,230 +79,185 @@
           <button type="button" class="btn-sm" onclick="deleteUnavailable()">품절/판매종료상품 전체삭제</button>
         </div>
       </div>
-
-      <div class="shipping-banner" id="shippingBanner">
+      <div class="shipping-banner">
         <span>🚚 20,000원 이상 구매 시 무료배송</span>
         <span id="shippingDiffText">무료배송 적용됨</span>
       </div>
-
       <div id="cartListContainer"></div>
     </div>
-
     <aside class="summary-card">
       <div class="summary-title">주문 예상 금액</div>
-      <div class="summary-row">
-        <span>총 상품 가격</span>
-        <strong id="summaryProductPrice">0원</strong>
-      </div>
-      <div class="summary-row">
-        <span>총 배송비</span>
-        <strong id="summaryShippingPrice">+0원</strong>
-      </div>
-      <div class="summary-total">
-        <span>총 주문 예상 금액</span>
-        <strong id="summaryFinalPrice">0원</strong>
-      </div>
-      <button type="button" class="btn-checkout" id="checkoutBtn" onclick="openCheckoutModal()">
-        총 0개 상품 구매하기
-      </button>
+      <div class="summary-row"><span>총 상품 가격</span><strong id="summaryProductPrice">0원</strong></div>
+      <div class="summary-row"><span>총 배송비</span><strong id="summaryShippingPrice">+0원</strong></div>
+      <div class="summary-total"><span>총 주문 예상 금액</span><strong id="summaryFinalPrice">0원</strong></div>
+      <button type="button" class="btn-checkout" id="checkoutBtn" onclick="checkoutSelected()">총 0개 상품 구매하기</button>
     </aside>
   </main>
-
-  <div class="modal-backdrop" id="checkoutModal">
-    <div class="modal-box">
-      <div class="modal-title">💳 장바구니 선택 상품 결제 진행</div>
-      <div class="modal-info" id="modalOrderSummary"></div>
-      <div class="modal-btns">
-        <button type="button" class="btn-cancel" onclick="cancelPayment()">결제 취소</button>
-        <button type="button" class="btn-pay-ok" onclick="completePayment()">결제 완료 처리</button>
-      </div>
-    </div>
-  </div>
-
   <script>
-    var FREE_SHIPPING_LIMIT = 20000;
-    var SHIPPING_FEE = 3000;
     var cartItems = [];
-    var selectedBookIdsForPayment = [];
+    var selectedIds = {};
 
-    window.onload = function() {
+    window.onload = function () {
       var saved = localStorage.getItem('stacktion_jwt');
       if (saved) {
         document.getElementById('jwtTokenInput').value = saved;
         loadCart();
+      } else {
+        renderCart();
       }
     };
 
-    function getAuthHeaders(includeJson) {
-      var raw = document.getElementById('jwtTokenInput').value.trim();
-      var token = raw.replace(/^Bearer\s+/i, '');
-      var headers = {};
-      if (token) headers['Authorization'] = 'Bearer ' + token;
-      if (includeJson) headers['Content-Type'] = 'application/json';
-      return headers;
+    function getHeaders() {
+      var token = document.getElementById('jwtTokenInput').value.trim();
+      token = token.replace(/^Bearer\s+/i, '').replace(/^"|"$/g, '');
+      return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
     }
 
     function saveTokenAndLoad() {
       var token = document.getElementById('jwtTokenInput').value.trim();
+      if (!token) { alert('JWT 토큰을 먼저 입력해 주세요.'); return; }
       localStorage.setItem('stacktion_jwt', token);
       loadCart();
+    }
+
+    function loadCart() {
+      fetch('/api/cart-items', { headers: getHeaders() })
+        .then(function (res) { return res.json(); })
+        .then(function (json) {
+          if (!json.success) { alert(json.message || '장바구니 조회 실패'); return; }
+          cartItems = (json.data && json.data.items) ? json.data.items : [];
+          selectedIds = {};
+          for (var i = 0; i < cartItems.length; i++) {
+            if (cartItems[i].status === 'ON_SALE' || !cartItems[i].status) {
+              selectedIds[cartItems[i].cartItemId] = true;
+            }
+          }
+          renderCart();
+        });
     }
 
     function testAddBook() {
       var bookId = Number(document.getElementById('testBookId').value);
       fetch('/api/cart-items', {
         method: 'POST',
-        headers: getAuthHeaders(true),
+        headers: getHeaders(),
         body: JSON.stringify({ bookId: bookId, quantity: 1 })
-      })
-      .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, body: data }; }); })
-      .then(function(result) {
-if (!result.ok || !result.body.success) {
-alert(result.body.message || '담기 실패 (토큰 및 교재 ID 확인)');
-return;
-}
-loadCart();
-});
-}
-function loadCart() {
-fetch('/api/cart-items', { headers: getAuthHeaders(false) })
-.then(function(res) { return res.json().then(function(data) { return { ok: res.ok, body: data }; }); })
-.then(function(result) {
-if (!result.ok || !result.body.success) {
-document.getElementById('cartListContainer').innerHTML =
-'' +
-(result.body.message || '상단에 JWT 로그인 토큰을 먼저 입력해 주세요.') + '';
-return;
-}
-cartItems = (result.body.data && result.body.data.items) ? result.body.data.items : [];
-renderCart();
-});
-}
-function renderCart() {
-var container = document.getElementById('cartListContainer');
-document.getElementById('totalCountText').innerText = cartItems.length;
-if (cartItems.length === 0) {
-container.innerHTML =
-'' +
-'장바구니에 담긴 교재가 없습니다.';
-updateSummary();
-return;
-}
-var html = '';
-for (var i = 0; i < cartItems.length; i++) {
-var item = cartItems[i];
-var cardClass = item.available ? 'item-card' : 'item-card sold-out';
-var chkAttr = item.available ? 'checked' : 'disabled';
-var badgeHtml = item.available
-? '내일 도착 예정 · 무료배송 대상'
-: '' + item.statusMessage + '';
-html += '' +
-'<input type="checkbox" class="item-chk" value="' + item.cartItemId + '" data-book-id="' + item.bookId + '" ' + chkAttr + ' onchange="updateSummary()" />' +
-'' + item.bookTitle + '' +
-'' +
-badgeHtml +
-'' + item.bookTitle + '' +
-'' + item.price.toLocaleString() + '원' +
-'' +
-'' +
-'-' +
-'' + item.quantity + '' +
-'+' +
-'' +
-'' + item.totalPrice.toLocaleString() + '원' +
-'' +
-'' +
-'삭제 ✕' +
-'';
-}
-container.innerHTML = html;
-updateSummary();
-}
-function updateSummary() {
-var checkedBoxes = Array.from(document.querySelectorAll('.item-chk:checked'));
-var checkedIds = checkedBoxes.map(function(cb) { return Number(cb.value); });
-var selectedItems = cartItems.filter(function(item) { return checkedIds.indexOf(item.cartItemId) !== -1; });
-var productSum = selectedItems.reduce(function(acc, cur) { return acc + cur.totalPrice; }, 0);
-var shippingFee = (productSum === 0 || productSum >= FREE_SHIPPING_LIMIT) ? 0 : SHIPPING_FEE;
-var finalSum = productSum + shippingFee;
-document.getElementById('selectedCountText').innerText = selectedItems.length;
-document.getElementById('summaryProductPrice').innerText = productSum.toLocaleString() + '원';
-document.getElementById('summaryShippingPrice').innerText = '+' + shippingFee.toLocaleString() + '원';
-document.getElementById('summaryFinalPrice').innerText = finalSum.toLocaleString() + '원';
-document.getElementById('checkoutBtn').innerText = '총 ' + selectedItems.length + '개 상품 구매하기';
-var diffText = document.getElementById('shippingDiffText');
-if (productSum > 0 && productSum < FREE_SHIPPING_LIMIT) {
-diffText.innerText = (FREE_SHIPPING_LIMIT - productSum).toLocaleString() + '원 추가 시 무료배송';
-} else {
-diffText.innerText = '무료배송 적용됨';
-}
-}
-function toggleAll(source) {
-document.querySelectorAll('.item-chk:not(:disabled)').forEach(function(chk) { chk.checked = source.checked; });
-updateSummary();
-}
-function changeQty(cartItemId, newQty) {
-if (newQty < 1) return;
-fetch('/api/cart-items/' + cartItemId, {
-method: 'PATCH',
-headers: getAuthHeaders(true),
-body: JSON.stringify({ quantity: newQty })
-}).then(function(res) {
-if (!res.ok) alert('재고 수량을 초과했거나 권한이 없습니다.');
-loadCart();
-});
-}
-function deleteOne(cartItemId) {
-fetch('/api/cart-items/' + cartItemId, { method: 'DELETE', headers: getAuthHeaders(false) })
-.then(function() { loadCart(); });
-}
-function deleteSelected() {
-var ids = Array.from(document.querySelectorAll('.item-chk:checked')).map(function(cb) { return cb.value; });
-if (ids.length === 0) return alert('삭제할 상품을 선택해 주세요.');
-fetch('/api/cart-items?cartItemIds=' + ids.join(','), { method: 'DELETE', headers: getAuthHeaders(false) })
-.then(function() { loadCart(); });
-}
-function deleteUnavailable() {
-fetch('/api/cart-items/unavailable', { method: 'DELETE', headers: getAuthHeaders(false) })
-.then(function() { loadCart(); });
-}
-function openCheckoutModal() {
-var checkedBoxes = Array.from(document.querySelectorAll('.item-chk:checked'));
-if (checkedBoxes.length === 0) return alert('구매할 상품을 선택해 주세요.');
-var cartItemIds = checkedBoxes.map(function(cb) { return cb.value; });
-fetch('/api/cart-items/checkout?cartItemIds=' + cartItemIds.join(','), {
-method: 'POST',
-headers: getAuthHeaders(false)
-})
-.then(function(res) { return res.json().then(function(data) { return { ok: res.ok, body: data }; }); })
-.then(function(result) {
-if (!result.ok || !result.body.success) {
-alert(result.body.message || '결제 준비 중 재고 또는 권한 오류가 발생했습니다.');
-return;
-}
-var items = result.body.data;
-selectedBookIdsForPayment = items.map(function(i) { return i.bookId; });
-var total = document.getElementById('summaryFinalPrice').innerText;
-var summaryNames = items.map(function(i) { return i.bookTitle + ' (' + i.quantity + '권)'; }).join(', ');
-document.getElementById('modalOrderSummary').innerHTML =
-'주문 교재: ' + summaryNames + '' +
-'최종 결제 금액: ' + total + '' +
-'※ 결제 완료 시 해당 교재만 장바구니에서 자동 삭제됩니다.';
-document.getElementById('checkoutModal').classList.add('open');
-});
-}
-function cancelPayment() {
-document.getElementById('checkoutModal').classList.remove('open');
-alert('결제가 취소되었습니다. 장바구니 상품은 그대로 유지됩니다.');
-}
-function completePayment() {
-fetch('/api/cart-items/payment-complete?bookIds=' + selectedBookIdsForPayment.join(','), {
-method: 'DELETE',
-headers: getAuthHeaders(false)
-}).then(function() {
-document.getElementById('checkoutModal').classList.remove('open');
-alert('결제가 완료되었습니다! 주문된 상품이 장바구니에서 비워졌습니다.');
-loadCart();
-});
-}
-      
+      }).then(function (res) { return res.json(); }).then(function (json) {
+        if (!json.success) { alert(json.message || '담기 실패'); return; }
+        loadCart();
+      });
+    }
+
+    function updateQty(id, qty) {
+      if (qty < 1) return;
+      fetch('/api/cart-items/' + id, {
+        method: 'PATCH',
+        headers: getHeaders(),
+        body: JSON.stringify({ quantity: qty })
+      }).then(function (res) { return res.json(); }).then(function (json) {
+        if (!json.success) { alert(json.message || '수량 변경 실패'); return; }
+        loadCart();
+      });
+    }
+
+    function deleteOne(id) {
+      fetch('/api/cart-items/' + id, { method: 'DELETE', headers: getHeaders() })
+        .then(function () { loadCart(); });
+    }
+
+    function getSelectedList() {
+      var list = [];
+      for (var k in selectedIds) { if (selectedIds[k]) list.push(Number(k)); }
+      return list;
+    }
+
+    function deleteSelected() {
+      var ids = getSelectedList();
+      if (ids.length === 0) { alert('삭제할 상품을 선택해 주세요.'); return; }
+      var q = ids.map(function (id) { return 'cartItemIds=' + id; }).join('&');
+      fetch('/api/cart-items?' + q, { method: 'DELETE', headers: getHeaders() })
+        .then(function () { loadCart(); });
+    }
+
+    function deleteUnavailable() {
+      fetch('/api/cart-items/unavailable', { method: 'DELETE', headers: getHeaders() })
+        .then(function () { loadCart(); });
+    }
+
+    function checkoutSelected() {
+      var ids = getSelectedList();
+      if (ids.length === 0) { alert('구매할 상품을 선택해 주세요.'); return; }
+      var q = ids.map(function (id) { return 'cartItemIds=' + id; }).join('&');
+      fetch('/api/cart-items/checkout?' + q, { method: 'POST', headers: getHeaders() })
+        .then(function (res) { return res.json(); })
+        .then(function (json) {
+          alert(json.success ? '주문/결제 검증이 완료되었습니다!' : (json.message || '검증 실패'));
+        });
+    }
+
+    function toggleItem(id, chk) {
+      if (chk) selectedIds[id] = true; else delete selectedIds[id];
+      renderSummary();
+    }
+
+    function toggleAll(el) {
+      selectedIds = {};
+      if (el.checked) {
+        for (var i = 0; i < cartItems.length; i++) selectedIds[cartItems[i].cartItemId] = true;
+      }
+      renderCart();
+    }
+
+    function renderCart() {
+      var box = document.getElementById('cartListContainer');
+      if (cartItems.length === 0) {
+        box.innerHTML = '<div class="empty-box">장바구니에 담긴 교재가 없습니다.</div>';
+        renderSummary();
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < cartItems.length; i++) {
+        var it = cartItems[i];
+        var soldOut = it.status && it.status !== 'ON_SALE';
+        var title = it.title || it.bookTitle || '교재';
+        var price = it.price || 0;
+        var qty = it.quantity || 1;
+        var img = it.imageUrl ? '<img src="' + it.imageUrl + '" alt="' + title + '" />' : title;
+        html += '<div class="item-card ' + (soldOut ? 'sold-out' : '') + '">'
+          + '<input type="checkbox" class="item-chk" ' + (selectedIds[it.cartItemId] ? 'checked' : '') + ' onchange="toggleItem(' + it.cartItemId + ', this.checked)" />'
+          + '<div class="book-thumb">' + img + '</div>'
+          + '<div class="item-body">'
+          + (soldOut ? '<span class="badge-soldout">품절</span>' : '<span class="badge-delivery">오늘출발 · 무료배송 대상</span>')
+          + '<div class="item-title">' + title + '</div>'
+          + '<div class="item-price">' + price.toLocaleString() + '원</div>'
+          + '<div class="qty-row"><div class="qty-box">'
+          + '<button type="button" onclick="updateQty(' + it.cartItemId + ',' + (qty - 1) + ')">-</button>'
+          + '<span>' + qty + '</span>'
+          + '<button type="button" onclick="updateQty(' + it.cartItemId + ',' + (qty + 1) + ')">+</button>'
+          + '</div><div class="item-subtotal">' + (price * qty).toLocaleString() + '원</div></div></div>'
+          + '<button type="button" class="btn-del-one" onclick="deleteOne(' + it.cartItemId + ')">✕</button></div>';
+      }
+      box.innerHTML = html;
+      renderSummary();
+    }
+
+    function renderSummary() {
+      var cnt = getSelectedList().length;
+      document.getElementById('selectedCountText').innerText = cnt;
+      document.getElementById('totalCountText').innerText = cartItems.length;
+      document.getElementById('checkAll').checked = cartItems.length > 0 && cnt === cartItems.length;
+      var sum = 0;
+      for (var i = 0; i < cartItems.length; i++) {
+        if (selectedIds[cartItems[i].cartItemId]) sum += (cartItems[i].price || 0) * (cartItems[i].quantity || 1);
+      }
+      var ship = (sum === 0 || sum >= 20000) ? 0 : 3000;
+      document.getElementById('summaryProductPrice').innerText = sum.toLocaleString() + '원';
+      document.getElementById('summaryShippingPrice').innerText = '+' + ship.toLocaleString() + '원';
+      document.getElementById('summaryFinalPrice').innerText = (sum + ship).toLocaleString() + '원';
+      document.getElementById('checkoutBtn').innerText = '총 ' + cnt + '개 상품 구매하기';
+      document.getElementById('shippingDiffText').innerText = sum >= 20000 ? '무료배송 적용됨' : (sum === 0 ? '상품을 선택해 주세요' : (20000 - sum).toLocaleString() + '원 더 담으면 무료배송');
+    }
+  </script>
+</body>
+</html>
+  
