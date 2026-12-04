@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(
-    name = "cart_item",
+    name = "cart_items",
     uniqueConstraints = {
         @UniqueConstraint(columnNames = {"cart_id", "book_id"})
     }
