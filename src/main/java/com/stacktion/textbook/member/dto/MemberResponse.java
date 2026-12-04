@@ -1,4 +1,6 @@
-package com.stacktion.textbook.member;
+package com.stacktion.textbook.member.dto;
+
+import com.stacktion.textbook.member.entity.Member;
 
 import lombok.Builder;
 import lombok.Getter;

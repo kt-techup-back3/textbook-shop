@@ -1,4 +1,4 @@
-package com.stacktion.textbook.member;
+package com.stacktion.textbook.member.entity;
 
 import com.stacktion.textbook.global.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
