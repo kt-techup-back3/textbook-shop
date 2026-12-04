@@ -1,4 +1,4 @@
-package com.stacktion.textbook.member;
+package com.stacktion.textbook.member.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
