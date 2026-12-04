@@ -9,9 +9,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class CartAddRequest {
 
-    @NotNull(message = "회원 ID는 필수입니다.")
-    private Long memberId;
-
     @NotNull(message = "교재 ID는 필수입니다.")
     private Long bookId;
 

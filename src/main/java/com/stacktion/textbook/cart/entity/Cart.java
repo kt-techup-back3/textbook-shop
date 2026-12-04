@@ -1,7 +1,7 @@
 package com.stacktion.textbook.cart.entity;
 
 import com.stacktion.textbook.global.entity.BaseTimeEntity;
-import com.stacktion.textbook.member.entity.Member;
+import com.stacktion.textbook.member.Member;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -22,7 +22,7 @@ public class Cart extends BaseTimeEntity {
     private Long id;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "member_id", nullable = false, unique = true)
+    @JoinColumn(name = "member_id", referencedColumnName = "id", nullable = false, unique = true)
     private Member member;
 
     @OneToMany(mappedBy = "cart", cascade = CascadeType.ALL, orphanRemoval = true)
