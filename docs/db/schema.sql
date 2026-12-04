@@ -1,4 +1,4 @@
--- 과정·교재·리뷰·장바구니 DB 설계 초안
+-- 교재 판매 서비스 DB 스키마 
 -- KT Cloud TECH UP 백엔드 3조
 -- MySQL 8.0.16 이상 (CHECK 제약 적용 기준)
 --
@@ -18,11 +18,17 @@ DROP TABLE IF EXISTS reviews;
 DROP TABLE IF EXISTS course_books;
 DROP TABLE IF EXISTS books;
 DROP TABLE IF EXISTS courses;
-DROP TABLE IF EXISTS members;
+DROP TABLE IF EXISTS member;
 
--- 회원 (임시: 리뷰 FK 연결용, 회원 담당 확정 후 교체)
-CREATE TABLE members (
-    member_id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '회원 ID'
+-- 회원
+CREATE TABLE member (
+    id         BIGINT       NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '회원 ID',
+    email      VARCHAR(100) NOT NULL UNIQUE COMMENT '이메일 (로그인 ID)',
+    password   VARCHAR(255) NOT NULL COMMENT '비밀번호 (BCrypt 암호화)',
+    name       VARCHAR(50)  NOT NULL COMMENT '이름',
+    role       VARCHAR(20)  NOT NULL DEFAULT 'USER' COMMENT '권한 (USER, ADMIN)',
+    created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '가입 일시',
+    updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시'
 );
 
 -- 과정
@@ -80,7 +86,7 @@ CREATE TABLE reviews (
     updated_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
     CONSTRAINT uq_reviews_book_member UNIQUE (book_id, member_id),
     CONSTRAINT fk_reviews_book   FOREIGN KEY (book_id)   REFERENCES books (book_id),
-    CONSTRAINT fk_reviews_member FOREIGN KEY (member_id) REFERENCES members (member_id)
+    CONSTRAINT fk_reviews_member FOREIGN KEY (member_id) REFERENCES member (id)
 );
 
 -- 장바구니 (회원당 1개)
@@ -89,7 +95,7 @@ CREATE TABLE cart (
     member_id  BIGINT    NOT NULL UNIQUE COMMENT '회원 ID (1인 1장바구니)',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성 일시',
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
-    CONSTRAINT fk_cart_member FOREIGN KEY (member_id) REFERENCES members (member_id)
+    CONSTRAINT fk_cart_member FOREIGN KEY (member_id) REFERENCES member (id)
 );
 
 -- 장바구니 상품
@@ -98,9 +104,13 @@ CREATE TABLE cart_item (
     cart_id      BIGINT    NOT NULL COMMENT '장바구니 ID',
     book_id      BIGINT    NOT NULL COMMENT '교재 ID',
     quantity     INT       NOT NULL CHECK (quantity >= 1) COMMENT '담은 수량',
-    created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성 일시',
+    created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '담은 일시',
     updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
     CONSTRAINT uq_cart_item_cart_book UNIQUE (cart_id, book_id),
     CONSTRAINT fk_cart_item_cart FOREIGN KEY (cart_id) REFERENCES cart (cart_id),
     CONSTRAINT fk_cart_item_book FOREIGN KEY (book_id) REFERENCES books (book_id)
 );
+
+
+
+
