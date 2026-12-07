@@ -1,18 +1,41 @@
 package com.stacktion.textbook.cart.controller;
 
+import java.util.List;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.stacktion.textbook.cart.dto.CartAddRequest;
 import com.stacktion.textbook.cart.dto.CartItemResponse;
 import com.stacktion.textbook.cart.dto.CartQuantityUpdateRequest;
 import com.stacktion.textbook.cart.dto.CartResponse;
 import com.stacktion.textbook.cart.service.CartService;
 import com.stacktion.textbook.global.response.ApiResponse;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
+/**
+ * 장바구니 API
+ *
+ * - 모든 요청은 로그인이 필요하다 (JWT 토큰)
+ * - @AuthenticationPrincipal Long memberId : 토큰에서 꺼낸 "로그인한 회원 ID"
+ *
+ *   POST   /api/cart-items                 담기
+ *   GET    /api/cart-items                 조회
+ *   PATCH  /api/cart-items/{cartItemId}    수량 변경
+ *   DELETE /api/cart-items/{cartItemId}    1개 삭제
+ *   DELETE /api/cart-items?cartItemIds=1,2 선택 삭제
+ *   DELETE /api/cart-items/unavailable     품절 상품 삭제
+ */
 @RestController
 @RequestMapping("/api/cart-items")
 @RequiredArgsConstructor
@@ -21,10 +44,12 @@ public class CartController {
     private final CartService cartService;
 
     // 1. 장바구니 담기
+    //    요청 예) { "bookId": 1, "quantity": 2 }
+    //    응답 data : 담긴 장바구니 항목 ID
     @PostMapping
     public ApiResponse<Long> addCartItem(
             @AuthenticationPrincipal Long memberId,
-            @Valid @RequestBody CartAddRequest request) {
+            @Valid @RequestBody CartAddRequest request) {   // @Valid : DTO 의 @NotNull, @Min 검사 실행
         Long cartItemId = cartService.addCartItem(memberId, request);
         return ApiResponse.ok(cartItemId, "장바구니에 교재가 담겼습니다.");
     }
@@ -32,20 +57,23 @@ public class CartController {
     // 2. 내 장바구니 조회
     @GetMapping
     public ApiResponse<CartResponse> getCart(@AuthenticationPrincipal Long memberId) {
-        return ApiResponse.ok(cartService.getCart(memberId));
+        CartResponse cart = cartService.getCart(memberId);
+        return ApiResponse.ok(cart);
     }
 
     // 3. 장바구니 수량 변경
+    //    요청 예) PATCH /api/cart-items/5   { "quantity": 3 }
     @PatchMapping("/{cartItemId}")
     public ApiResponse<Void> updateQuantity(
             @AuthenticationPrincipal Long memberId,
-            @PathVariable("cartItemId") Long cartItemId,
+            @PathVariable("cartItemId") Long cartItemId,    // URL 의 {cartItemId} 값을 꺼낸다
             @Valid @RequestBody CartQuantityUpdateRequest request) {
         cartService.updateItemQuantity(memberId, cartItemId, request.getQuantity());
         return ApiResponse.ok(null, "수량이 변경되었습니다.");
     }
 
-    // 4-1. 장바구니 단건 삭제
+    // 4-1. 장바구니 항목 1개 삭제
+    //    요청 예) DELETE /api/cart-items/5
     @DeleteMapping("/{cartItemId}")
     public ApiResponse<Void> deleteCartItem(
             @AuthenticationPrincipal Long memberId,
@@ -54,16 +82,17 @@ public class CartController {
         return ApiResponse.ok(null, "장바구니 항목이 삭제되었습니다.");
     }
 
-    // 4-2. 장바구니 선택 일괄 삭제 (?cartItemIds=1,2,3)
+    // 4-2. 선택한 항목 여러 개 삭제
+    //    요청 예) DELETE /api/cart-items?cartItemIds=1,2,3
     @DeleteMapping
     public ApiResponse<Void> deleteCartItems(
             @AuthenticationPrincipal Long memberId,
-            @RequestParam("cartItemIds") List<Long> cartItemIds) {
+            @RequestParam("cartItemIds") List<Long> cartItemIds) {   // ?cartItemIds=1,2,3 → [1, 2, 3]
         cartService.deleteCartItems(memberId, cartItemIds);
         return ApiResponse.ok(null, "선택한 항목들이 삭제되었습니다.");
     }
 
-    // 4-3. 품절/판매종료 상품 전체 삭제
+    // 4-3. 품절 / 판매종료 상품 한 번에 삭제
     @DeleteMapping("/unavailable")
     public ApiResponse<Void> deleteUnavailableItems(@AuthenticationPrincipal Long memberId) {
         cartService.deleteUnavailableItems(memberId);
