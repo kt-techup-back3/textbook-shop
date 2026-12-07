@@ -12,6 +12,9 @@ CREATE DATABASE IF NOT EXISTS textbook_shop
 USE textbook_shop;
 
 -- 재실행용 (FK 참조 순서의 역순으로 삭제)
+DROP TABLE IF EXISTS payments;
+DROP TABLE IF EXISTS order_items;
+DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS cart_items;
 DROP TABLE IF EXISTS carts;
 DROP TABLE IF EXISTS reviews;
@@ -111,6 +114,37 @@ CREATE TABLE cart_items (
     CONSTRAINT fk_cart_item_book FOREIGN KEY (book_id) REFERENCES books (book_id)
 );
 
+-- 주문
+CREATE TABLE orders (
+	order_id    BIGINT      NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '주문 ID',
+	member_id   BIGINT      NOT NULL COMMENT '회원 ID',
+	status      VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '주문 상태 (PENDING, PAID, SHIPPING, DELIVERED, CANCELLED)',
+	total_price BIGINT      NOT NULL CHECK (total_price >= 0) COMMENT '총 금액',
+	created_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '주문 일시',
+    updated_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '상태 변경 일시',
+	CONSTRAINT fk_orders_member FOREIGN KEY (member_id) REFERENCES members (id)
+);
 
+-- 주문 상품
+CREATE TABLE order_items (
+	order_item_id BIGINT       NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '주문 상품 ID',
+	order_id      BIGINT       NOT NULL COMMENT '주문 ID',
+	book_id       BIGINT       NOT NULL COMMENT '교재 ID',
+	quantity      INT          NOT NULL CHECK (quantity > 0) COMMENT '교재 수량',
+	order_price   INT          NOT NULL CHECK (order_price >= 0) COMMENT '교재 가격',
+	created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성 일시',
+	updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
+	CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders (order_id),
+	CONSTRAINT fk_order_items_book  FOREIGN KEY (book_id) REFERENCES books (book_id)
+);
 
-
+-- 결제
+CREATE TABLE payments ( 
+	payment_id BIGINT       NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '결제 ID',
+	order_id   BIGINT       NOT NULL UNIQUE COMMENT '주문 ID',
+	amount     BIGINT       NOT NULL CHECK (amount >= 0) COMMENT '결제 금액',
+	status     VARCHAR(20)  NOT NULL DEFAULT 'PAID' COMMENT '결제 상태 (PAID, CANCELLED)',
+	created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '결제 일시',
+	updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
+	CONSTRAINT fk_payments_order FOREIGN KEY (order_id) REFERENCES orders (order_id)
+);
