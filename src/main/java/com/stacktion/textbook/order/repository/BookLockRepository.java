@@ -22,4 +22,9 @@ public interface BookLockRepository extends Repository<Book, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Book b where b.id = :id")
     Optional<Book> findByIdForUpdate(@Param("id") Long id);
+
+    /** 낙관적 락: 잠그지 않고 읽고, 저장할 때 버전 번호가 바뀌었는지 확인 */
+    @Lock(LockModeType.OPTIMISTIC)
+    @Query("select b from Book b where b.id = :id")
+    Optional<Book> findByIdWithOptimisticLock(@Param("id") Long id);
 }

@@ -26,16 +26,19 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 /**
  * 재고 동시성 테스트: 여러 명이 "동시에" 주문해도 재고가 정확한지 확인합니다.
+ * 🔒 비관적 락 vs 📝 낙관적 락 결과와 걸린 시간을 비교해요.
  *
  * ⚠️ 여기엔 @Transactional을 붙이지 않아요.
  *    진짜 여러 스레드가 각자 트랜잭션으로 DB에 접근해야 락이 제대로 시험되기 때문이에요.
- *    대신 테스트가 끝나면 @AfterEach에서 직접 데이터를 지워요.
  */
-@SpringBootTest
+@SpringBootTest(properties = "spring.jpa.show-sql=false")
 class OrderConcurrencyTest {
 
     @Autowired
     private OrderService orderService;
+
+    @Autowired
+    private OptimisticOrderFacade optimisticOrderFacade;
 
     @Autowired
     private OrderRepository orderRepository;
@@ -49,8 +52,13 @@ class OrderConcurrencyTest {
     private Long bookId;
     private final List<Long> memberIds = new ArrayList<>();
 
-    /** 결과 집계: 성공 / 재고부족 / 그 밖의 에러 */
-    record Result(int success, int outOfStock, int otherError) {
+    /** 주문 한 건을 어떤 방식으로 할지 */
+    interface OrderAction {
+        void order(Long memberId, OrderCreateRequest request) throws Exception;
+    }
+
+    /** 결과 집계: 성공 / 재고부족 / 그 밖의 에러 / 걸린 시간 */
+    record Result(int success, int outOfStock, int otherError, long millis) {
     }
 
     @AfterEach
@@ -78,7 +86,7 @@ class OrderConcurrencyTest {
     }
 
     /** 모든 회원이 "동시에" 1권씩 주문 */
-    private Result orderAtTheSameTime() throws InterruptedException {
+    private Result orderAtTheSameTime(OrderAction action) throws InterruptedException {
         int userCount = memberIds.size();
         ExecutorService executor = Executors.newFixedThreadPool(32);   // 직원 32명이 동시에 일함
         CountDownLatch done = new CountDownLatch(userCount);            // "다 끝났어?" 카운터
@@ -87,10 +95,12 @@ class OrderConcurrencyTest {
         AtomicInteger outOfStock = new AtomicInteger();
         AtomicInteger otherError = new AtomicInteger();
 
+        long start = System.currentTimeMillis();
+
         for (Long memberId : memberIds) {
             executor.submit(() -> {
                 try {
-                    orderService.createOrder(memberId,
+                    action.order(memberId,
                             new OrderCreateRequest(List.of(new OrderItemRequest(bookId, 1))));
                     success.incrementAndGet();
                 } catch (CustomException e) {
@@ -100,53 +110,92 @@ class OrderConcurrencyTest {
                         otherError.incrementAndGet();
                     }
                 } catch (Exception e) {
-                    otherError.incrementAndGet();
+                    if (otherError.incrementAndGet() <= 3) {   // 처음 3개만 출력
+                        System.out.println("[동시성-에러] " + e.getClass().getName() + " : " + e.getMessage());
+                    }
                 } finally {
-                    done.countDown();   // 한 명 끝날 때마다 카운터 -1
+                    done.countDown();
                 }
             });
         }
 
-        done.await(30, TimeUnit.SECONDS);   // 카운터가 0 될 때까지(=전부 끝날 때까지) 기다림
+        done.await(60, TimeUnit.SECONDS);
         executor.shutdown();
 
-        return new Result(success.get(), outOfStock.get(), otherError.get());
+        long millis = System.currentTimeMillis() - start;
+        return new Result(success.get(), outOfStock.get(), otherError.get(), millis);
     }
 
     private Book reloadBook() {
         return bookRepository.findById(bookId).orElseThrow();
     }
 
+    private void print(String title, Result r) {
+        System.out.println("[동시성] " + title + " → 성공=" + r.success() + ", 재고부족=" + r.outOfStock()
+                + ", 기타에러=" + r.otherError() + ", 시간=" + r.millis() + "ms");
+    }
+
+    // ===================== 🔒 비관적 락 =====================
+
     @Test
-    @DisplayName("재고 100개를 100명이 동시에 주문하면 → 100명 성공, 재고 0, SOLD_OUT")
-    void hundredUsers_hundredStock() throws InterruptedException {
+    @DisplayName("🔒 비관적 락: 재고 100개를 100명이 동시에 → 100명 성공, 재고 0, SOLD_OUT")
+    void pessimistic_hundredStock() throws InterruptedException {
         prepare(100, 100);
 
-        Result result = orderAtTheSameTime();
-
-        System.out.println("[동시성] 성공=" + result.success()
-                + ", 재고부족=" + result.outOfStock() + ", 기타에러=" + result.otherError());
+        Result r = orderAtTheSameTime(orderService::createOrder);
+        print("비관적 락 (재고 100)", r);
 
         Book book = reloadBook();
-        assertThat(result.success()).isEqualTo(100);
-        assertThat(result.otherError()).isZero();
+        assertThat(r.success()).isEqualTo(100);
+        assertThat(r.otherError()).isZero();
         assertThat(book.getStockQuantity()).isZero();
         assertThat(book.getStatus()).isEqualTo(Book.Status.SOLD_OUT);
     }
 
     @Test
-    @DisplayName("재고 50개를 100명이 동시에 주문하면 → 50명 성공, 50명 재고부족, 재고 0")
-    void hundredUsers_fiftyStock() throws InterruptedException {
+    @DisplayName("🔒 비관적 락: 재고 50개를 100명이 동시에 → 50명 성공, 50명 재고부족")
+    void pessimistic_fiftyStock() throws InterruptedException {
         prepare(50, 100);
 
-        Result result = orderAtTheSameTime();
+        Result r = orderAtTheSameTime(orderService::createOrder);
+        print("비관적 락 (재고 50)", r);
 
-        System.out.println("[동시성] 성공=" + result.success()
-                + ", 재고부족=" + result.outOfStock() + ", 기타에러=" + result.otherError());
+        assertThat(r.success()).isEqualTo(50);
+        assertThat(r.outOfStock()).isEqualTo(50);
+        assertThat(r.otherError()).isZero();
+        assertThat(reloadBook().getStockQuantity()).isZero();
+    }
 
-        assertThat(result.success()).isEqualTo(50);
-        assertThat(result.outOfStock()).isEqualTo(50);
-        assertThat(result.otherError()).isZero();
+    // ===================== 📝 낙관적 락 =====================
+
+    @Test
+    @DisplayName("📝 낙관적 락: 재고 100개를 100명이 동시에 → 재시도 끝에 100명 성공, 재고 0")
+    void optimistic_hundredStock() throws InterruptedException {
+        prepare(100, 100);
+        optimisticOrderFacade.resetRetryCount();
+
+        Result r = orderAtTheSameTime(optimisticOrderFacade::createOrder);
+        print("낙관적 락 (재고 100), 재시도=" + optimisticOrderFacade.getRetryCount() + "회", r);
+
+        Book book = reloadBook();
+        assertThat(r.success()).isEqualTo(100);
+        assertThat(r.otherError()).isZero();
+        assertThat(book.getStockQuantity()).isZero();
+        assertThat(book.getStatus()).isEqualTo(Book.Status.SOLD_OUT);
+    }
+
+    @Test
+    @DisplayName("📝 낙관적 락: 재고 50개를 100명이 동시에 → 50명 성공, 50명 재고부족")
+    void optimistic_fiftyStock() throws InterruptedException {
+        prepare(50, 100);
+        optimisticOrderFacade.resetRetryCount();
+
+        Result r = orderAtTheSameTime(optimisticOrderFacade::createOrder);
+        print("낙관적 락 (재고 50), 재시도=" + optimisticOrderFacade.getRetryCount() + "회", r);
+
+        assertThat(r.success()).isEqualTo(50);
+        assertThat(r.outOfStock()).isEqualTo(50);
+        assertThat(r.otherError()).isZero();
         assertThat(reloadBook().getStockQuantity()).isZero();
     }
 }
