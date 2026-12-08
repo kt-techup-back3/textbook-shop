@@ -760,4 +760,40 @@ class BookRepositoryTest {
 
         assertThat(bookRepository.count()).isEqualTo(2);
     }
+
+    // 28. 등록된 ISBN 존재 확인
+    @Test
+    @DisplayName("등록된 ISBN은 존재 여부 조회에서 true 반환")
+    void existsByRegisteredIsbn() {
+
+        bookRepository.saveAndFlush(createBookWithIsbn(
+                "교재 A", "9780000000019"
+        ));
+
+        assertThat(bookRepository.existsByIsbn("9780000000019"))
+                .isTrue();
+    }
+
+    // 29. 등록되지 않은 ISBN 존재 확인
+    @Test
+    @DisplayName("등록되지 않은 ISBN은 존재 여부 조회에서 false 반환")
+    void doesNotExistByUnregisteredIsbn() {
+
+        bookRepository.saveAndFlush(createBookWithIsbn(
+                "교재 A", "9780000000019"
+        ));
+
+        assertThat(bookRepository.existsByIsbn("9790000000001"))
+                .isFalse();
+    }
+
+    // 30. null ISBN 존재 확인
+    @Test
+    @DisplayName("ISBN이 null인 교재가 있으면 null 조회는 true 반환")
+    void existsByNullIsbn() {
+
+        bookRepository.saveAndFlush(createBookWithIsbn("교재 A", null));
+
+        assertThat(bookRepository.existsByIsbn(null)).isTrue();
+    }
 }
