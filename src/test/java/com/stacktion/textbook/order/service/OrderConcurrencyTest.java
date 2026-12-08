@@ -63,7 +63,10 @@ class OrderConcurrencyTest {
 
     @AfterEach
     void cleanUp() {
-        orderRepository.deleteAll();
+        // 이 테스트에서 만든 회원의 주문만 지워요 (내 DB에 있는 다른 주문은 그대로!)
+        orderRepository.deleteAll(orderRepository.findAll().stream()
+                .filter(order -> memberIds.contains(order.getMember().getId()))
+                .toList());
         bookRepository.deleteById(bookId);
         memberRepository.deleteAllById(memberIds);
         memberIds.clear();
