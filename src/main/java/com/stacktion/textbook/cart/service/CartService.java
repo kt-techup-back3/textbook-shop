@@ -73,14 +73,14 @@ public class CartService {
         if (cartItem != null) {
             // (5-1) 이미 있으면 → 기존 수량 + 새 수량 으로 재고 확인 후 수량 증가
             int newQuantity = cartItem.getQuantity() + quantity;
-            validateStock(book, newQuantity);
+            checkBookCanBuy(book, newQuantity);
             cartItem.addQuantity(quantity);
             // @Transactional 덕분에 save() 를 안 해도 변경된 수량이 DB에 자동 반영된다 (변경 감지)
             return cartItem.getId();
         }
 
         // (5-2) 없으면 → 재고 확인 후 새 항목 저장
-        validateStock(book, quantity);
+        checkBookCanBuy(book, quantity);
         CartItem newCartItem = CartItem.createCartItem(cart, book, quantity);
         CartItem savedCartItem = cartItemRepository.save(newCartItem);
         return savedCartItem.getId();
@@ -129,10 +129,10 @@ public class CartService {
         }
 
         // (2) 내 장바구니 항목인지 확인
-        CartItem cartItem = getValidatedCartItem(memberId, cartItemId);
+        CartItem cartItem = findMyCartItem(memberId, cartItemId);
 
         // (3) 판매 중인지, 재고가 충분한지 확인
-        validateStock(cartItem.getBook(), quantity);
+        checkBookCanBuy(cartItem.getBook(), quantity);
 
         // (4) 수량 변경 (변경 감지로 DB에 자동 반영)
         cartItem.updateQuantity(quantity);
@@ -143,7 +143,7 @@ public class CartService {
     // =====================================================================
     @Transactional
     public void deleteCartItem(Long memberId, Long cartItemId) {
-        CartItem cartItem = getValidatedCartItem(memberId, cartItemId);
+        CartItem cartItem = findMyCartItem(memberId, cartItemId);
         cartItemRepository.delete(cartItem);
     }
 
@@ -156,7 +156,7 @@ public class CartService {
         // (1) 먼저 전부 검사만 한다
         List<CartItem> deleteTargets = new ArrayList<>();
         for (Long cartItemId : cartItemIds) {
-            CartItem cartItem = getValidatedCartItem(memberId, cartItemId);
+            CartItem cartItem = findMyCartItem(memberId, cartItemId);
             deleteTargets.add(cartItem);
         }
 
@@ -210,7 +210,7 @@ public class CartService {
                 throw new CustomException(ErrorCode.FORBIDDEN);
             }
             // 결제 직전 품절 및 재고 재검증
-            validateStock(item.getBook(), item.getQuantity());
+            checkBookCanBuy(item.getBook(), item.getQuantity());
         }
 
         return items.stream().map(CartItemResponse::new).toList();
@@ -245,7 +245,7 @@ public class CartService {
     //    - 항목이 없으면 404 (CART_ITEM_NOT_FOUND)
     //    - 다른 사람의 항목이면 403 (FORBIDDEN)
     // =====================================================================
-    private CartItem getValidatedCartItem(Long memberId, Long cartItemId) {
+    private CartItem findMyCartItem(Long memberId, Long cartItemId) {
         CartItem cartItem = cartItemRepository.findById(cartItemId)
                 .orElseThrow(() -> new CustomException(ErrorCode.CART_ITEM_NOT_FOUND));
 
@@ -261,7 +261,7 @@ public class CartService {
     //    - 판매 중이 아니면 409 (BOOK_NOT_ON_SALE)
     //    - 재고보다 많이 담으려 하면 409 (OUT_OF_STOCK)
     // =====================================================================
-    private void validateStock(Book book, int quantity) {
+    private void checkBookCanBuy(Book book, int quantity) {
         if (book.getStatus() != Book.Status.ON_SALE) {
             throw new CustomException(ErrorCode.BOOK_NOT_ON_SALE);
         }
