@@ -314,10 +314,11 @@ public class AdminBookController {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "409",
-                    description = "ISBN 중복",
+                    description = "ISBN 중복 또는 동시 수정 충돌",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
+                            examples = {
+                            @ExampleObject(name = "ISBN 중복", value = """
                                     {
                                       "success": false,
                                       "data": {
@@ -325,7 +326,17 @@ public class AdminBookController {
                                       },
                                       "message": "이미 등록된 ISBN입니다."
                                     }
+                                    """),
+                            @ExampleObject(name = "동시 수정 충돌", value = """
+                                    {
+                                      "success": false,
+                                      "data": {
+                                        "code": "CONCURRENT_UPDATE"
+                                      },
+                                      "message": "다른 요청과 동시에 수정되어 처리하지 못했습니다. 다시 시도해 주세요."
+                                    }
                                     """)
+                    }
                     )
             )
     })

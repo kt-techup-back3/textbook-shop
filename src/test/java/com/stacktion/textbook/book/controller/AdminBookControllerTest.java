@@ -5,9 +5,11 @@ import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -16,6 +18,8 @@ import java.util.stream.Stream;
 
 import com.stacktion.textbook.book.dto.BookCreateRequest;
 import com.stacktion.textbook.book.dto.BookCreateResponse;
+import com.stacktion.textbook.book.dto.BookUpdateRequest;
+import com.stacktion.textbook.book.dto.BookUpdateResponse;
 import com.stacktion.textbook.book.entity.Book;
 import com.stacktion.textbook.book.service.AdminBookService;
 import com.stacktion.textbook.global.exception.CustomException;
@@ -35,6 +39,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -512,5 +517,231 @@ class AdminBookControllerTest {
         );
 
         verifyNoInteractions(adminBookService);
+    }
+
+    // 관리자 교재 수정 요청
+    private ResultActions performUpdate(String request) throws Exception {
+        return mockMvc.perform(patch(ADMIN_URL + "/21")
+                .header("Authorization", "Bearer " + createAdminToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(request));
+    }
+
+    private BookUpdateRequest captureUpdateRequest() {
+        ArgumentCaptor<BookUpdateRequest> captor =
+                ArgumentCaptor.forClass(BookUpdateRequest.class);
+        verify(adminBookService).updateBook(eq(21L), captor.capture());
+        return captor.getValue();
+    }
+
+    private void stubUpdateSuccess() {
+        when(adminBookService.updateBook(eq(21L), any(BookUpdateRequest.class)))
+                .thenReturn(new BookUpdateResponse(21L));
+    }
+
+    // 22. 전체 수정 요청 매핑
+    @Test
+    @DisplayName("관리자 교재 전체 수정 요청은 200과 교재 ID 반환")
+    void updatesAllFields() throws Exception {
+        stubUpdateSuccess();
+        performUpdate("""
+                {"title":"Java 심화", "author":"저자", "publisher":"출판사",
+                 "isbn":"9780000000019", "category":"BACKEND",
+                 "description":"설명", "price":30000,
+                 "imageUrl":"https://example.com/new.jpg"}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.bookId").value(21))
+                .andExpect(jsonPath("$", hasKey("message")))
+                .andExpect(jsonPath("$.message").value(nullValue()));
+        BookUpdateRequest body = captureUpdateRequest();
+        assertThat(body.getTitle()).isEqualTo("Java 심화");
+        assertThat(body.getAuthor()).isEqualTo("저자");
+        assertThat(body.getPublisher()).isEqualTo("출판사");
+        assertThat(body.getIsbn()).isEqualTo("9780000000019");
+        assertThat(body.getCategory()).isEqualTo("BACKEND");
+        assertThat(body.getDescription()).isEqualTo("설명");
+        assertThat(body.getPrice()).isEqualTo(30000);
+        assertThat(body.getImageUrl()).isEqualTo("https://example.com/new.jpg");
+        assertThat(new boolean[]{body.isTitleProvided(), body.isAuthorProvided(),
+                body.isPublisherProvided(), body.isIsbnProvided(),
+                body.isCategoryProvided(), body.isDescriptionProvided(),
+                body.isPriceProvided(), body.isImageUrlProvided()}).containsOnly(true);
+    }
+
+    // 23. 생략과 명시적 null 구분
+    @Test
+    @DisplayName("부분 수정에서 생략과 명시적 null을 구분")
+    void mapsPartialUpdate() throws Exception {
+        stubUpdateSuccess();
+        performUpdate("""
+                {"price":30000,"publisher":null}
+                """).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookId").value(21));
+        BookUpdateRequest body = captureUpdateRequest();
+        assertThat(body.getPrice()).isEqualTo(30000);
+        assertThat(body.isPriceProvided()).isTrue();
+        assertThat(body.getPublisher()).isNull();
+        assertThat(body.isPublisherProvided()).isTrue();
+        assertThat(new boolean[]{body.isTitleProvided(), body.isAuthorProvided(),
+                body.isIsbnProvided(), body.isCategoryProvided(),
+                body.isDescriptionProvided(), body.isImageUrlProvided()}).containsOnly(false);
+    }
+
+    // 24. 선택 입력값 삭제
+    @Test
+    @DisplayName("선택 입력값을 null로 삭제 가능")
+    void clearsOptionalFields() throws Exception {
+        stubUpdateSuccess();
+        performUpdate("""
+                {"publisher":null,"isbn":null,"description":null,"imageUrl":null}
+                """).andExpect(status().isOk());
+        BookUpdateRequest body = captureUpdateRequest();
+        assertThat(body.getPublisher()).isNull();
+        assertThat(body.getIsbn()).isNull();
+        assertThat(body.getDescription()).isNull();
+        assertThat(body.getImageUrl()).isNull();
+        assertThat(new boolean[]{body.isPublisherProvided(), body.isIsbnProvided(),
+                body.isDescriptionProvided(), body.isImageUrlProvided()}).containsOnly(true);
+    }
+
+    // 25. 필수 필드 검증과 오류 메시지
+    private static Stream<Arguments> invalidUpdateFields() {
+        return Stream.of(
+                Arguments.of("{\"title\":null}", "title: 교재명은 비워 둘 수 없습니다."),
+                Arguments.of("{\"author\":\" \"}", "author: 저자는 비워 둘 수 없습니다."),
+                Arguments.of("{\"category\":null}", "category: 카테고리는 비워 둘 수 없습니다."),
+                Arguments.of("{\"price\":null}", "price: 가격은 비워 둘 수 없습니다."),
+                Arguments.of("{\"price\":-1}", "price: 가격은 0 이상이어야 합니다."));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidUpdateFields")
+    @DisplayName("잘못된 수정 필드는 400과 필드 오류 메시지 반환")
+    void rejectsInvalidUpdateFields(String request, String message) throws Exception {
+        assertErrorResponse(performUpdate(request), HttpStatus.BAD_REQUEST,
+                "INVALID_INPUT", message);
+        verifyNoInteractions(adminBookService);
+    }
+
+    // 26. 역직렬화 오류 및 빈 수정 요청
+    private static Stream<String> invalidUpdateBodies() {
+        return Stream.of("{}", "", "null", "[]", "{ invalid",
+                "{\"price\":\"abc\"}", "{\"price\":30000,\"stockQuantity\":10}",
+                "{\"price\":30000,\"status\":\"INACTIVE\"}", "{\"price\":30000,\"version\":1}",
+                "{\"price\":30000,\"titleProvided\":true}");
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidUpdateBodies")
+    @DisplayName("빈 요청 및 수정 불가 입력은 400 반환")
+    void rejectsInvalidUpdateBodies(String request) throws Exception {
+        assertErrorResponse(performUpdate(request), HttpStatus.BAD_REQUEST,
+                "INVALID_INPUT", "입력값이 올바르지 않습니다.");
+        verifyNoInteractions(adminBookService);
+    }
+
+    // 27. 다중 검증 오류의 순서는 보장하지 않음
+    @Test
+    @DisplayName("복수 검증 위반은 400 INVALID_INPUT 반환")
+    void rejectsMultipleUpdateViolations() throws Exception {
+        performUpdate("{\"title\":\"" + " ".repeat(201) + "\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.data.code").value("INVALID_INPUT"));
+        verifyNoInteractions(adminBookService);
+    }
+
+    // 28. 경로 변수 타입 오류
+    @Test
+    @DisplayName("숫자가 아닌 교재 ID는 400 반환")
+    void rejectsInvalidBookId() throws Exception {
+        assertErrorResponse(mockMvc.perform(patch(ADMIN_URL + "/abc")
+                .header("Authorization", "Bearer " + createAdminToken())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"price\":30000}")),
+                HttpStatus.BAD_REQUEST, "INVALID_INPUT", "입력값이 올바르지 않습니다.");
+        verifyNoInteractions(adminBookService);
+    }
+
+    // 29. 인증 및 인가 검증
+    private static Stream<Arguments> updateAuthCases() {
+        return Stream.of(
+                Arguments.of("none", HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "로그인이 필요합니다."),
+                Arguments.of("user", HttpStatus.FORBIDDEN, "FORBIDDEN", "접근 권한이 없습니다."),
+                Arguments.of("invalid", HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "로그인이 필요합니다."));
+    }
+
+    @ParameterizedTest
+    @MethodSource("updateAuthCases")
+    @DisplayName("관리자 권한 없는 수정 요청 거부")
+    void rejectsUnauthorizedUpdate(String tokenType, HttpStatus expectedStatus,
+            String code, String message) throws Exception {
+        var request = patch(ADMIN_URL + "/21")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"price\":30000}");
+        if ("user".equals(tokenType)) {
+            request.header("Authorization", "Bearer " + createUserToken());
+        } else if ("invalid".equals(tokenType)) {
+            request.header("Authorization", "Bearer abc.def.ghi");
+        }
+        assertErrorResponse(mockMvc.perform(request), expectedStatus, code, message);
+        verifyNoInteractions(adminBookService);
+    }
+
+    // 30~31. 비즈니스 예외 응답
+    private static Stream<Arguments> updateErrors() {
+        return Stream.of(
+                Arguments.of(ErrorCode.BOOK_NOT_FOUND, HttpStatus.NOT_FOUND, "교재를 찾을 수 없습니다."),
+                Arguments.of(ErrorCode.DUPLICATE_ISBN, HttpStatus.CONFLICT, "이미 등록된 ISBN입니다."));
+    }
+
+    @ParameterizedTest
+    @MethodSource("updateErrors")
+    @DisplayName("교재 수정 비즈니스 예외를 공통 응답으로 변환")
+    void convertsUpdateErrors(ErrorCode code, HttpStatus expectedStatus, String message) throws Exception {
+        when(adminBookService.updateBook(eq(21L), any(BookUpdateRequest.class)))
+                .thenThrow(new CustomException(code));
+        assertErrorResponse(performUpdate("{\"isbn\":\"9780000000019\"}"),
+                expectedStatus, code.name(), message);
+        captureUpdateRequest();
+    }
+
+    // 32. 낙관적 락 충돌 응답
+    @Test
+    @DisplayName("낙관적 락 충돌은 409 CONCURRENT_UPDATE 반환")
+    void convertsOptimisticLockConflict() throws Exception {
+        when(adminBookService.updateBook(eq(21L), any(BookUpdateRequest.class)))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Book.class, 21L));
+        assertErrorResponse(performUpdate("{\"price\":30000}"), HttpStatus.CONFLICT,
+                "CONCURRENT_UPDATE", "다른 요청과 동시에 수정되어 처리하지 못했습니다. 다시 시도해 주세요.");
+        captureUpdateRequest();
+    }
+
+    // 33. 실제 Spring Jackson의 등록/수정 숫자 변환 정책 비교
+    @ParameterizedTest
+    @MethodSource("coercionValues")
+    @DisplayName("등록과 수정의 가격 타입 변환 정책 일치")
+    void comparesPriceCoercion(String value) throws Exception {
+        // 실제 Jackson 설정에 따른 등록 및 수정 응답 비교
+        when(adminBookService.createBook(any(BookCreateRequest.class)))
+                .thenReturn(new BookCreateResponse(21L));
+        when(adminBookService.updateBook(eq(21L), any(BookUpdateRequest.class)))
+                .thenReturn(new BookUpdateResponse(21L));
+        int createStatus = performAdminRequest(VALID_REQUEST.replace("28000", value))
+                .andReturn().getResponse().getStatus();
+        int updateStatus = performUpdate("{\"price\":" + value + "}")
+                .andReturn().getResponse().getStatus();
+        assertThat(createStatus).isIn(201, 400);
+        if (createStatus == 201) {
+            assertThat(updateStatus).isEqualTo(200);
+            assertThat(captureUpdateRequest().getPrice()).isEqualTo(captureRequest().price());
+        } else {
+            assertThat(updateStatus).isEqualTo(400);
+            verifyNoInteractions(adminBookService);
+        }
+    }
+
+    private static Stream<String> coercionValues() {
+        return Stream.of("\"30000\"", "12.5");
     }
 }
