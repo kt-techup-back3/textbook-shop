@@ -1,6 +1,8 @@
 package com.stacktion.textbook.book.controller;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -9,6 +11,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.stacktion.textbook.book.dto.BookCreateRequest;
 import com.stacktion.textbook.book.dto.BookCreateResponse;
+import com.stacktion.textbook.book.dto.BookUpdateRequest;
+import com.stacktion.textbook.book.dto.BookUpdateResponse;
 import com.stacktion.textbook.book.service.AdminBookService;
 import com.stacktion.textbook.global.response.ApiResponse;
 
@@ -142,6 +146,197 @@ public class AdminBookController {
 
         return ApiResponse.ok(
                 adminBookService.createBook(request)
+        );
+    }
+
+    @Operation(
+            summary = "관리자 교재 수정",
+            description = """
+                    관리자 권한으로 기존 교재의 기본 정보를 부분 수정합니다.
+                    요청에 포함된 필드만 수정하며 생략된 필드는 기존 값을 유지합니다.
+                    수정할 항목을 하나 이상 입력해야 합니다.
+
+                    수정 가능 항목:
+                    title, author, publisher, isbn, category,
+                    description, price, imageUrl
+
+                    출판사, ISBN, 설명, 이미지 URL은 null 또는 공백으로
+                    입력하면 기존 값을 삭제할 수 있습니다.
+
+                    교재명, 저자, 카테고리, 가격은 null을 허용하지 않습니다.
+                    교재명, 저자, 카테고리는 공백도 허용하지 않습니다.
+
+                    재고와 판매 상태는 별도 API의 관리 대상이며,
+                    이 API에서는 수정할 수 없습니다.
+
+                    판매 중지된 교재도 기본 정보 수정이 가능합니다.
+                    """
+    )
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            required = true,
+            content = @Content(
+                    mediaType = "application/json",
+                    examples = {
+                            @ExampleObject(
+                                    name = "가격 부분 수정",
+                                    value = """
+                                            {
+                                              "price": 30000
+                                            }
+                                            """
+                            ),
+                            @ExampleObject(
+                                    name = "교재 기본 정보 수정",
+                                    value = """
+                                            {
+                                              "title": "Spring Boot 실전 입문",
+                                              "author": "김개발",
+                                              "publisher": "한빛미디어",
+                                              "isbn": "9781234567897",
+                                              "category": "BACKEND",
+                                              "description": "Spring Boot 실습 교재",
+                                              "price": 32000,
+                                              "imageUrl": "https://example.com/book.jpg"
+                                            }
+                                            """
+                            ),
+                            @ExampleObject(
+                                    name = "선택 입력값 삭제",
+                                    value = """
+                                            {
+                                              "publisher": null,
+                                              "isbn": null,
+                                              "description": null,
+                                              "imageUrl": null
+                                            }
+                                            """
+                            )
+                    }
+            )
+    )
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "교재 수정 성공",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                                    {
+                                      "success": true,
+                                      "data": {
+                                        "bookId": 21
+                                      },
+                                      "message": null
+                                    }
+                                    """)
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "400",
+                    description = "잘못된 입력값 또는 수정할 수 없는 필드",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = {
+                                    @ExampleObject(
+                                            name = "입력값 검증 실패",
+                                            value = """
+                                                    {
+                                                      "success": false,
+                                                      "data": {
+                                                        "code": "INVALID_INPUT"
+                                                      },
+                                                      "message": "title: 교재명은 비워 둘 수 없습니다."
+                                                    }
+                                                    """
+                                    ),
+                                    @ExampleObject(
+                                            name = "빈 요청 또는 잘못된 요청",
+                                            value = """
+                                                    {
+                                                      "success": false,
+                                                      "data": {
+                                                        "code": "INVALID_INPUT"
+                                                      },
+                                                      "message": "입력값이 올바르지 않습니다."
+                                                    }
+                                                    """
+                                    )
+                            }
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "401",
+                    description = "로그인 필요",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                                    {
+                                      "success": false,
+                                      "data": {
+                                        "code": "UNAUTHORIZED"
+                                      },
+                                      "message": "로그인이 필요합니다."
+                                    }
+                                    """)
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "403",
+                    description = "관리자 권한 필요",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                                    {
+                                      "success": false,
+                                      "data": {
+                                        "code": "FORBIDDEN"
+                                      },
+                                      "message": "접근 권한이 없습니다."
+                                    }
+                                    """)
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "404",
+                    description = "교재를 찾을 수 없음",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                                    {
+                                      "success": false,
+                                      "data": {
+                                        "code": "BOOK_NOT_FOUND"
+                                      },
+                                      "message": "교재를 찾을 수 없습니다."
+                                    }
+                                    """)
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "409",
+                    description = "ISBN 중복",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                                    {
+                                      "success": false,
+                                      "data": {
+                                        "code": "DUPLICATE_ISBN"
+                                      },
+                                      "message": "이미 등록된 ISBN입니다."
+                                    }
+                                    """)
+                    )
+            )
+    })
+    @PatchMapping("/{bookId}")
+    @ResponseStatus(HttpStatus.OK)
+    public ApiResponse<BookUpdateResponse> updateBook(
+            @PathVariable("bookId") Long bookId,
+            @Valid @RequestBody BookUpdateRequest request) {
+
+        return ApiResponse.ok(
+                adminBookService.updateBook(bookId, request)
         );
     }
 }
