@@ -20,6 +20,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 @DataJpaTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:booktest;MODE=MySQL;DATABASE_TO_LOWER=TRUE",
@@ -89,12 +90,12 @@ class BookRepositoryTest {
         entityManager.createNativeQuery("""
                 INSERT INTO books (
                     title, author, category, price,
-                    stock_quantity, status,
+                    stock_quantity, status, version,
                     created_at, updated_at
                 )
                 VALUES (
                     '테스트 교재', '테스트 저자', 'BACKEND',
-                    :price, :stockQuantity, :status,
+                    :price, :stockQuantity, :status, 0,
                     CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
                 )
                 """)
@@ -795,5 +796,121 @@ class BookRepositoryTest {
         bookRepository.saveAndFlush(createBookWithIsbn("교재 A", null));
 
         assertThat(bookRepository.existsByIsbn(null)).isTrue();
+    }
+    // 31. 자기 자신의 ISBN 제외
+    @Test
+    @DisplayName("자기 자신의 ISBN은 중복 검사에서 제외")
+    void excludesOwnIsbn() {
+        Book book = bookRepository.saveAndFlush(
+                createBookWithIsbn("교재 A", "9780000000019")
+        );
+
+        assertThat(bookRepository.existsByIsbnAndIdNot(
+                book.getIsbn(), book.getId()
+        )).isFalse();
+    }
+
+    // 32. 다른 교재의 ISBN 중복
+    @Test
+    @DisplayName("다른 교재의 ISBN은 중복으로 판단")
+    void detectsOtherBookIsbn() {
+        Book target = bookRepository.saveAndFlush(
+                createBookWithIsbn("교재 A", "9780000000019")
+        );
+        Book other = bookRepository.saveAndFlush(
+                createBookWithIsbn("교재 B", "9790000000001")
+        );
+
+        assertThat(bookRepository.existsByIsbnAndIdNot(
+                other.getIsbn(), target.getId()
+        )).isTrue();
+    }
+
+    // 33. 미등록 ISBN
+    @Test
+    @DisplayName("등록되지 않은 ISBN은 중복이 아님")
+    void allowsUnregisteredIsbn() {
+        Book book = bookRepository.saveAndFlush(
+                createBookWithIsbn("교재 A", "9780000000019")
+        );
+
+        assertThat(bookRepository.existsByIsbnAndIdNot(
+                "9790000000001", book.getId()
+        )).isFalse();
+    }
+
+    // 34. 판매 중지 교재 ISBN 중복
+    @Test
+    @DisplayName("판매 중지 교재의 ISBN도 중복으로 판단")
+    void detectsInactiveBookIsbn() {
+        Book target = bookRepository.saveAndFlush(
+                createBookWithIsbn("교재 A", "9780000000019")
+        );
+        Book inactive = createBookWithIsbn("교재 B", "9790000000001");
+        inactive.deactivate();
+        bookRepository.saveAndFlush(inactive);
+
+        assertThat(bookRepository.existsByIsbnAndIdNot(
+                inactive.getIsbn(), target.getId()
+        )).isTrue();
+    }
+
+    // 35. 기본 정보 수정 및 버전 증가
+    @Test
+    @DisplayName("교재 기본 정보 수정 후 DB에 반영되고 version이 증가")
+    void incrementsVersionOnUpdate() {
+        Book book = bookRepository.saveAndFlush(
+                createBookWithIsbn("교재 A", "9780000000019")
+        );
+        Long id = book.getId();
+        long before = book.getVersion();
+
+        book.updateDetails(
+                "수정 교재", "수정 저자", null, "9790000000001",
+                "FRAMEWORK", null, 30000, null
+        );
+        bookRepository.flush();
+        entityManager.clear();
+
+        Book saved = bookRepository.findById(id).orElseThrow();
+        assertThat(saved.getTitle()).isEqualTo("수정 교재");
+        assertThat(saved.getAuthor()).isEqualTo("수정 저자");
+        assertThat(saved.getPublisher()).isNull();
+        assertThat(saved.getIsbn()).isEqualTo("9790000000001");
+        assertThat(saved.getCategory()).isEqualTo("FRAMEWORK");
+        assertThat(saved.getDescription()).isNull();
+        assertThat(saved.getPrice()).isEqualTo(30000);
+        assertThat(saved.getImageUrl()).isNull();
+        assertThat(saved.getStockQuantity()).isEqualTo(10);
+        assertThat(saved.getStatus()).isEqualTo(Book.Status.ON_SALE);
+        assertThat(saved.getVersion()).isEqualTo(before + 1);
+    }
+
+    // 36. 오래된 버전의 교재 수정 거부
+    @Test
+    @DisplayName("오래된 version으로 교재 수정 시 낙관적 락 예외 발생")
+    void rejectsStaleVersion() {
+        Book book = bookRepository.saveAndFlush(
+                createBookWithIsbn("교재 A", null)
+        );
+        entityManager.detach(book);
+
+        int updated = entityManager.createNativeQuery("""
+                UPDATE books
+                SET stock_quantity = 5, version = version + 1
+                WHERE book_id = :id
+                """)
+                .setParameter("id", book.getId())
+                .executeUpdate();
+        assertThat(updated).isEqualTo(1);
+
+        book.updateDetails(
+                "수정 교재", book.getAuthor(), book.getPublisher(),
+                book.getIsbn(), book.getCategory(), book.getDescription(),
+                30000, book.getImageUrl()
+        );
+
+        assertThatThrownBy(() -> bookRepository.saveAndFlush(book))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
     }
 }

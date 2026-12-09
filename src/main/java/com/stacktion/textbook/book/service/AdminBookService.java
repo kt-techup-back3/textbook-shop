@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.stacktion.textbook.book.dto.BookCreateRequest;
 import com.stacktion.textbook.book.dto.BookCreateResponse;
+import com.stacktion.textbook.book.dto.BookUpdateRequest;
+import com.stacktion.textbook.book.dto.BookUpdateResponse;
 import com.stacktion.textbook.book.entity.Book;
 import com.stacktion.textbook.book.repository.BookRepository;
 import com.stacktion.textbook.global.exception.CustomException;
@@ -76,6 +78,92 @@ public class AdminBookService {
 
             // 현재 books 테이블의 유일한 비-PK UNIQUE 제약은 ISBN
             if (isbn != null && isDuplicateKey(e)) {
+                throw new CustomException(ErrorCode.DUPLICATE_ISBN);
+            }
+
+            // 기타 DB 무결성 오류는 그대로 전달
+            throw e;
+        }
+    }
+
+    // 관리자 교재 수정
+    @Transactional
+    public BookUpdateResponse updateBook(
+            Long bookId,
+            BookUpdateRequest request) {
+
+        // 수정 대상 교재 조회
+        Book book = bookRepository.findById(bookId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.BOOK_NOT_FOUND));
+
+        // 요청에 포함된 필드만 수정하고 생략된 필드는 기존 값 유지
+        String title = request.isTitleProvided()
+                ? request.getTitle().strip()
+                : book.getTitle();
+
+        String author = request.isAuthorProvided()
+                ? request.getAuthor().strip()
+                : book.getAuthor();
+
+        String publisher = request.isPublisherProvided()
+                ? normalizeOptional(request.getPublisher())
+                : book.getPublisher();
+
+        String isbn = request.isIsbnProvided()
+                ? normalizeOptional(request.getIsbn())
+                : book.getIsbn();
+
+        String category = request.isCategoryProvided()
+                ? request.getCategory().strip().toUpperCase(Locale.ROOT)
+                : book.getCategory();
+
+        String description = request.isDescriptionProvided()
+                ? normalizeOptional(request.getDescription())
+                : book.getDescription();
+
+        int price = request.isPriceProvided()
+                ? request.getPrice()
+                : book.getPrice();
+
+        String imageUrl = request.isImageUrlProvided()
+                ? normalizeOptional(request.getImageUrl())
+                : book.getImageUrl();
+
+        // ISBN 수정 요청이 있는 경우 자기 자신을 제외하고 중복 확인
+        if (request.isIsbnProvided()
+                && isbn != null
+                && bookRepository.existsByIsbnAndIdNot(isbn, bookId)) {
+
+            throw new CustomException(ErrorCode.DUPLICATE_ISBN);
+        }
+
+        // 교재 기본 정보 수정
+        // 재고, 판매 상태 및 버전은 직접 변경하지 않음
+        book.updateDetails(
+                title,
+                author,
+                publisher,
+                isbn,
+                category,
+                description,
+                price,
+                imageUrl
+        );
+
+        try {
+            // 변경 감지 및 DB 제약조건 위반을 즉시 확인
+            bookRepository.flush();
+
+            return BookUpdateResponse.from(book);
+
+        } catch (DataIntegrityViolationException e) {
+
+            // 동시 요청에 의한 ISBN 중복 등록 방지
+            if (request.isIsbnProvided()
+                    && isbn != null
+                    && isDuplicateKey(e)) {
+
                 throw new CustomException(ErrorCode.DUPLICATE_ISBN);
             }
 

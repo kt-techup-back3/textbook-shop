@@ -4,14 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
+import java.util.Optional;
 
 import com.stacktion.textbook.book.dto.BookCreateRequest;
 import com.stacktion.textbook.book.dto.BookCreateResponse;
+import com.stacktion.textbook.book.dto.BookUpdateRequest;
+import com.stacktion.textbook.book.dto.BookUpdateResponse;
 import com.stacktion.textbook.book.entity.Book;
 import com.stacktion.textbook.book.repository.BookRepository;
 import com.stacktion.textbook.global.exception.CustomException;
@@ -21,6 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -30,6 +35,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -543,5 +549,472 @@ class AdminBookServiceTest {
                         )
                 )
         ).isSameAs(exception);
+    }
+
+    // 수정 대상 교재 생성 및 조회 설정
+    private Book mockExistingBook(Book.Status status) {
+        return mockExistingBook(status,
+                status == Book.Status.SOLD_OUT ? 0 : 10);
+    }
+
+    private Book mockExistingBook(Book.Status status, int stock) {
+        Book book = new Book("Java 프로그래밍 입문", "테스트 저자", "테스트 출판사",
+                "9780000000019", "BACKEND", "Java 기본 문법 학습", 28000,
+                stock, "https://example.com/book.jpg", status);
+        ReflectionTestUtils.setField(book, "id", 21L);
+        when(bookRepository.findById(21L)).thenReturn(Optional.of(book));
+        return book;
+    }
+
+    private void assertUpdateErrorCode(BookUpdateRequest request, ErrorCode code) {
+        assertThatThrownBy(() -> adminBookService.updateBook(21L, request))
+                .isInstanceOfSatisfying(CustomException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(code));
+    }
+
+    private void verifyNoIsbnCheck() {
+        verify(bookRepository, never()).existsByIsbnAndIdNot(
+                nullable(String.class), nullable(Long.class));
+    }
+
+    // 18. 전체 수정 및 정규화
+    @Test
+    @DisplayName("전체 수정 시 8개 필드 정규화 및 교재 ID 반환")
+    void updatesAllFields() {
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setTitle("  Spring Boot 입문  ");
+        request.setAuthor("  새 저자  ");
+        request.setPublisher("  새 출판사  ");
+        request.setIsbn("  9790000000001  ");
+        request.setCategory("  cloud  ");
+        request.setDescription("  새 설명  ");
+        request.setPrice(32000);
+        request.setImageUrl("  https://example.com/new.jpg  ");
+        BookUpdateResponse response = adminBookService.updateBook(21L, request);
+        assertThat(response.bookId()).isEqualTo(21L);
+        assertThat(book.getTitle()).isEqualTo("Spring Boot 입문");
+        assertThat(book.getAuthor()).isEqualTo("새 저자");
+        assertThat(book.getPublisher()).isEqualTo("새 출판사");
+        assertThat(book.getIsbn()).isEqualTo("9790000000001");
+        assertThat(book.getCategory()).isEqualTo("CLOUD");
+        assertThat(book.getDescription()).isEqualTo("새 설명");
+        assertThat(book.getPrice()).isEqualTo(32000);
+        assertThat(book.getImageUrl()).isEqualTo("https://example.com/new.jpg");
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.ON_SALE);
+        verify(bookRepository).existsByIsbnAndIdNot("9790000000001", 21L);
+        verify(bookRepository).flush();
+        verify(bookRepository, never()).saveAndFlush(any(Book.class));
+        verify(bookRepository, never()).save(any(Book.class));
+    }
+
+    // 19. 부분 수정
+    @Test
+    @DisplayName("가격만 수정하면 나머지 필드는 기존 값 유지")
+    void updatesPriceOnly() {
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setPrice(30000);
+        assertThat(adminBookService.updateBook(21L, request).bookId()).isEqualTo(21L);
+        assertThat(book.getPrice()).isEqualTo(30000);
+        assertThat(book.getTitle()).isEqualTo("Java 프로그래밍 입문");
+        assertThat(book.getAuthor()).isEqualTo("테스트 저자");
+        assertThat(book.getPublisher()).isEqualTo("테스트 출판사");
+        assertThat(book.getIsbn()).isEqualTo("9780000000019");
+        assertThat(book.getCategory()).isEqualTo("BACKEND");
+        assertThat(book.getDescription()).isEqualTo("Java 기본 문법 학습");
+        assertThat(book.getImageUrl()).isEqualTo("https://example.com/book.jpg");
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.ON_SALE);
+        verifyNoIsbnCheck();
+        verify(bookRepository).flush();
+    }
+
+    // 20. 각 필드의 독립적인 부분 수정
+    @Test
+    @DisplayName("title만 수정하면 나머지 필드는 기존 값 유지")
+    void updatesTitleOnly() {
+
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setTitle("새 제목");
+
+        adminBookService.updateBook(21L, request);
+
+        assertThat(book.getTitle())
+                .isEqualTo("새 제목");
+        assertThat(book.getAuthor())
+                .isEqualTo("테스트 저자");
+        assertThat(book.getPublisher())
+                .isEqualTo("테스트 출판사");
+        assertThat(book.getIsbn())
+                .isEqualTo("9780000000019");
+        assertThat(book.getCategory())
+                .isEqualTo("BACKEND");
+        assertThat(book.getDescription())
+                .isEqualTo("Java 기본 문법 학습");
+        assertThat(book.getImageUrl())
+                .isEqualTo("https://example.com/book.jpg");
+        assertThat(book.getPrice()).isEqualTo(28000);
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.ON_SALE);
+
+        verifyNoIsbnCheck();
+        verify(bookRepository).flush();
+    }
+
+    @Test
+    @DisplayName("author만 수정하면 나머지 필드는 기존 값 유지")
+    void updatesAuthorOnly() {
+
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setAuthor("새 저자");
+
+        adminBookService.updateBook(21L, request);
+
+        assertThat(book.getTitle())
+                .isEqualTo("Java 프로그래밍 입문");
+        assertThat(book.getAuthor())
+                .isEqualTo("새 저자");
+        assertThat(book.getPublisher())
+                .isEqualTo("테스트 출판사");
+        assertThat(book.getIsbn())
+                .isEqualTo("9780000000019");
+        assertThat(book.getCategory())
+                .isEqualTo("BACKEND");
+        assertThat(book.getDescription())
+                .isEqualTo("Java 기본 문법 학습");
+        assertThat(book.getImageUrl())
+                .isEqualTo("https://example.com/book.jpg");
+        assertThat(book.getPrice()).isEqualTo(28000);
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.ON_SALE);
+
+        verifyNoIsbnCheck();
+        verify(bookRepository).flush();
+    }
+
+    @Test
+    @DisplayName("publisher만 수정하면 나머지 필드는 기존 값 유지")
+    void updatesPublisherOnly() {
+
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setPublisher("새 출판사");
+
+        adminBookService.updateBook(21L, request);
+
+        assertThat(book.getTitle())
+                .isEqualTo("Java 프로그래밍 입문");
+        assertThat(book.getAuthor())
+                .isEqualTo("테스트 저자");
+        assertThat(book.getPublisher())
+                .isEqualTo("새 출판사");
+        assertThat(book.getIsbn())
+                .isEqualTo("9780000000019");
+        assertThat(book.getCategory())
+                .isEqualTo("BACKEND");
+        assertThat(book.getDescription())
+                .isEqualTo("Java 기본 문법 학습");
+        assertThat(book.getImageUrl())
+                .isEqualTo("https://example.com/book.jpg");
+        assertThat(book.getPrice()).isEqualTo(28000);
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.ON_SALE);
+
+        verifyNoIsbnCheck();
+        verify(bookRepository).flush();
+    }
+
+    @Test
+    @DisplayName("isbn만 수정하면 나머지 필드는 기존 값 유지")
+    void updatesIsbnOnly() {
+
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setIsbn("9790000000001");
+
+        adminBookService.updateBook(21L, request);
+
+        assertThat(book.getTitle())
+                .isEqualTo("Java 프로그래밍 입문");
+        assertThat(book.getAuthor())
+                .isEqualTo("테스트 저자");
+        assertThat(book.getPublisher())
+                .isEqualTo("테스트 출판사");
+        assertThat(book.getIsbn())
+                .isEqualTo("9790000000001");
+        assertThat(book.getCategory())
+                .isEqualTo("BACKEND");
+        assertThat(book.getDescription())
+                .isEqualTo("Java 기본 문법 학습");
+        assertThat(book.getImageUrl())
+                .isEqualTo("https://example.com/book.jpg");
+        assertThat(book.getPrice()).isEqualTo(28000);
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.ON_SALE);
+
+        verify(bookRepository)
+                .existsByIsbnAndIdNot("9790000000001", 21L);
+        verify(bookRepository).flush();
+    }
+
+    @Test
+    @DisplayName("category만 수정하면 나머지 필드는 기존 값 유지")
+    void updatesCategoryOnly() {
+
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setCategory("cloud");
+
+        adminBookService.updateBook(21L, request);
+
+        assertThat(book.getTitle())
+                .isEqualTo("Java 프로그래밍 입문");
+        assertThat(book.getAuthor())
+                .isEqualTo("테스트 저자");
+        assertThat(book.getPublisher())
+                .isEqualTo("테스트 출판사");
+        assertThat(book.getIsbn())
+                .isEqualTo("9780000000019");
+        assertThat(book.getCategory())
+                .isEqualTo("CLOUD");
+        assertThat(book.getDescription())
+                .isEqualTo("Java 기본 문법 학습");
+        assertThat(book.getImageUrl())
+                .isEqualTo("https://example.com/book.jpg");
+        assertThat(book.getPrice()).isEqualTo(28000);
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.ON_SALE);
+
+        verifyNoIsbnCheck();
+        verify(bookRepository).flush();
+    }
+
+    @Test
+    @DisplayName("description만 수정하면 나머지 필드는 기존 값 유지")
+    void updatesDescriptionOnly() {
+
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setDescription("새 설명");
+
+        adminBookService.updateBook(21L, request);
+
+        assertThat(book.getTitle())
+                .isEqualTo("Java 프로그래밍 입문");
+        assertThat(book.getAuthor())
+                .isEqualTo("테스트 저자");
+        assertThat(book.getPublisher())
+                .isEqualTo("테스트 출판사");
+        assertThat(book.getIsbn())
+                .isEqualTo("9780000000019");
+        assertThat(book.getCategory())
+                .isEqualTo("BACKEND");
+        assertThat(book.getDescription())
+                .isEqualTo("새 설명");
+        assertThat(book.getImageUrl())
+                .isEqualTo("https://example.com/book.jpg");
+        assertThat(book.getPrice()).isEqualTo(28000);
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.ON_SALE);
+
+        verifyNoIsbnCheck();
+        verify(bookRepository).flush();
+    }
+
+    @Test
+    @DisplayName("imageUrl만 수정하면 나머지 필드는 기존 값 유지")
+    void updatesImageUrlOnly() {
+
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setImageUrl("https://example.com/new.jpg");
+
+        adminBookService.updateBook(21L, request);
+
+        assertThat(book.getTitle())
+                .isEqualTo("Java 프로그래밍 입문");
+        assertThat(book.getAuthor())
+                .isEqualTo("테스트 저자");
+        assertThat(book.getPublisher())
+                .isEqualTo("테스트 출판사");
+        assertThat(book.getIsbn())
+                .isEqualTo("9780000000019");
+        assertThat(book.getCategory())
+                .isEqualTo("BACKEND");
+        assertThat(book.getDescription())
+                .isEqualTo("Java 기본 문법 학습");
+        assertThat(book.getImageUrl())
+                .isEqualTo("https://example.com/new.jpg");
+        assertThat(book.getPrice()).isEqualTo(28000);
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.ON_SALE);
+
+        verifyNoIsbnCheck();
+        verify(bookRepository).flush();
+    }
+
+    // 21. 선택 입력값 삭제
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "   "})
+    @DisplayName("명시적인 null 및 공백은 선택 입력값 삭제")
+    void clearsOptionalFields(String value) {
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setPublisher(value);
+        request.setIsbn(value);
+        request.setDescription(value);
+        request.setImageUrl(value);
+        adminBookService.updateBook(21L, request);
+
+        assertThat(book.getPublisher()).isNull();
+        assertThat(book.getIsbn()).isNull();
+        assertThat(book.getDescription()).isNull();
+        assertThat(book.getImageUrl()).isNull();
+        assertThat(book.getTitle()).isEqualTo("Java 프로그래밍 입문");
+        assertThat(book.getAuthor()).isEqualTo("테스트 저자");
+        assertThat(book.getCategory()).isEqualTo("BACKEND");
+        assertThat(book.getPrice()).isEqualTo(28000);
+        verifyNoIsbnCheck();
+        verify(bookRepository).flush();
+    }
+
+    // 22. 재고 및 판매 상태 유지
+    @ParameterizedTest
+    @CsvSource({"ON_SALE,10", "SOLD_OUT,0", "INACTIVE,10", "INACTIVE,0"})
+    @DisplayName("판매 상태와 관계없이 기본 정보 수정 및 재고 유지")
+    void preservesStockAndStatus(Book.Status status, int stock) {
+        Book book = mockExistingBook(status, stock);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setPrice(0);
+        adminBookService.updateBook(21L, request);
+
+        assertThat(book.getPrice()).isZero();
+        assertThat(book.getStockQuantity()).isEqualTo(stock);
+        assertThat(book.getStatus()).isEqualTo(status);
+        verify(bookRepository).flush();
+    }
+
+    // 23. 교재 미존재
+    @Test
+    @DisplayName("존재하지 않는 교재 수정 시 BOOK_NOT_FOUND")
+    void rejectsMissingBookOnUpdate() {
+        when(bookRepository.findById(21L)).thenReturn(Optional.empty());
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setPrice(30000);
+        assertUpdateErrorCode(request, ErrorCode.BOOK_NOT_FOUND);
+        verifyNoIsbnCheck();
+        verify(bookRepository, never()).flush();
+    }
+
+    // 24. 자신의 ISBN 유지
+    @Test
+    @DisplayName("기존 ISBN을 다시 입력하면 자기 자신을 제외하여 검사")
+    void allowsOwnIsbnOnUpdate() {
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setIsbn("9780000000019");
+        request.setPrice(30000);
+        adminBookService.updateBook(21L, request);
+
+        assertThat(book.getIsbn()).isEqualTo("9780000000019");
+        assertThat(book.getPrice()).isEqualTo(30000);
+        verify(bookRepository).existsByIsbnAndIdNot("9780000000019", 21L);
+        verify(bookRepository).flush();
+    }
+
+    // 25. 다른 교재 ISBN 중복
+    @ParameterizedTest
+    @ValueSource(strings = {"9790000000001", " 9790000000001 "})
+    @DisplayName("다른 교재 ISBN 중복 시 변경 및 flush 이전 거부")
+    void rejectsDuplicateIsbnOnUpdate(String isbn) {
+        Book book = mockExistingBook(Book.Status.ON_SALE);
+        when(bookRepository.existsByIsbnAndIdNot("9790000000001", 21L)).thenReturn(true);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setIsbn(isbn);
+        request.setPrice(30000);
+        assertUpdateErrorCode(request, ErrorCode.DUPLICATE_ISBN);
+        assertThat(book.getIsbn()).isEqualTo("9780000000019");
+        assertThat(book.getPrice()).isEqualTo(28000);
+        verify(bookRepository, never()).flush();
+    }
+
+    // 26. DB 중복 키 예외 변환
+    @ParameterizedTest
+    @CsvSource({"23000,1062", "23505,23505"})
+    @DisplayName("수정 flush 중 MySQL 및 H2 중복 키 예외 변환")
+    void convertsDuplicateKeyOnUpdate(String state, int code) {
+        mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setIsbn("9790000000001");
+        doThrow(new DataIntegrityViolationException("Duplicate key",
+                new SQLException("Duplicate key", state, code)))
+                .when(bookRepository).flush();
+        assertUpdateErrorCode(request, ErrorCode.DUPLICATE_ISBN);
+        verify(bookRepository).existsByIsbnAndIdNot("9790000000001", 21L);
+        verify(bookRepository).flush();
+    }
+
+    // 27. 중첩된 중복 키 예외
+    @Test
+    @DisplayName("수정 중 중첩된 SQL 중복 키 예외 변환")
+    void convertsNestedDuplicateKeyOnUpdate() {
+        mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setIsbn("9790000000001");
+        doThrow(new DataIntegrityViolationException("Duplicate key",
+                new RuntimeException(new SQLException("Duplicate entry", "23000", 1062))))
+                .when(bookRepository).flush();
+        assertUpdateErrorCode(request, ErrorCode.DUPLICATE_ISBN);
+    }
+
+    // 28. 기타 무결성 예외 전달
+    @ParameterizedTest
+    @CsvSource({"23000,1048", "23513,23513"})
+    @DisplayName("수정 중 비중복 무결성 예외는 그대로 전달")
+    void propagatesOtherIntegrityViolationsOnUpdate(String state, int code) {
+        mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setIsbn("9790000000001");
+        DataIntegrityViolationException exception = new DataIntegrityViolationException(
+                "Integrity violation", new SQLException("Integrity violation", state, code));
+        doThrow(exception).when(bookRepository).flush();
+        assertThatThrownBy(() -> adminBookService.updateBook(21L, request)).isSameAs(exception);
+    }
+
+    // 29. ISBN 미수정 또는 삭제 시 중복 키 오분류 방지
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("ISBN 생략 또는 삭제 시 중복 키 예외를 ISBN 오류로 변환하지 않음")
+    void propagatesDuplicateKeyWithoutNewIsbn(boolean clearIsbn) {
+        mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setPrice(30000);
+        if (clearIsbn) {
+            request.setIsbn(null);
+        }
+        DataIntegrityViolationException exception = new DataIntegrityViolationException(
+                "Duplicate key", new SQLException("Duplicate entry", "23000", 1062));
+        doThrow(exception).when(bookRepository).flush();
+        assertThatThrownBy(() -> adminBookService.updateBook(21L, request)).isSameAs(exception);
+        verifyNoIsbnCheck();
+    }
+
+    // 30. 낙관적 락 충돌 전달
+    @Test
+    @DisplayName("낙관적 락 충돌 예외는 변환하지 않고 그대로 전달")
+    void propagatesOptimisticLockFailureOnUpdate() {
+        mockExistingBook(Book.Status.ON_SALE);
+        BookUpdateRequest request = new BookUpdateRequest();
+        request.setPrice(30000);
+        ObjectOptimisticLockingFailureException exception =
+                new ObjectOptimisticLockingFailureException(Book.class, 21L);
+        doThrow(exception).when(bookRepository).flush();
+        assertThatThrownBy(() -> adminBookService.updateBook(21L, request)).isSameAs(exception);
+        verify(bookRepository).flush();
     }
 }

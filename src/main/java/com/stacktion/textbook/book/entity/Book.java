@@ -55,7 +55,7 @@ public class Book extends BaseTimeEntity {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
     private Status status;
-    
+
     // 낙관적 락용 버전 번호: 수정될 때마다 자동으로 +1 (주문 동시성용, 진형민 추가)
     @Version
     @org.hibernate.annotations.ColumnDefault("0")
@@ -95,8 +95,28 @@ public class Book extends BaseTimeEntity {
         changeStatus(status);
     }
 
+    // 교재 기본 정보 수정
+    public void updateDetails(String title, String author, String publisher,
+                              String isbn, String category, String description,
+                              int price, String imageUrl) {
+
+        if (price < 0) {
+            throw new IllegalArgumentException("가격은 0 이상이어야 합니다.");
+        }
+
+        this.title = title;
+        this.author = author;
+        this.publisher = publisher;
+        this.isbn = isbn == null || isbn.isBlank() ? null : isbn;
+        this.category = category;
+        this.description = description;
+        this.price = price;
+        this.imageUrl = imageUrl;
+    }
+
     // 재고 변경
     public void changeStock(int quantity) {
+
         if (quantity < 0) {
             throw new IllegalArgumentException("재고는 0 이상이어야 합니다.");
         }
@@ -107,6 +127,7 @@ public class Book extends BaseTimeEntity {
 
     // 판매 상태 변경
     public void changeStatus(Status status) {
+
         if (status == null) {
             syncStatus();
             return;
@@ -114,6 +135,7 @@ public class Book extends BaseTimeEntity {
 
         if ((status == Status.ON_SALE && stockQuantity == 0)
                 || (status == Status.SOLD_OUT && stockQuantity > 0)) {
+
             throw new IllegalArgumentException("재고와 판매 상태가 일치하지 않습니다.");
         }
 
@@ -127,6 +149,7 @@ public class Book extends BaseTimeEntity {
 
     // 재고에 따른 판매 상태 자동 동기화
     private void syncStatus() {
+
         if (status == Status.INACTIVE) {
             return;
         }
