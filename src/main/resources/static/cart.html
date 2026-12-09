@@ -218,7 +218,8 @@
       var html = '';
       for (var i = 0; i < cartItems.length; i++) {
         var it = cartItems[i];
-        var soldOut = it.status && it.status !== 'ON_SALE';
+        // 서버 응답의 available(구매 가능 여부)로 판단한다. (응답에 status 값은 없음)
+        var soldOut = it.available === false;
         var title = it.title || it.bookTitle || '교재';
         var price = it.price || 0;
         var qty = it.quantity || 1;
@@ -227,7 +228,7 @@
           + '<input type="checkbox" class="item-chk" ' + (selectedIds[it.cartItemId] ? 'checked' : '') + ' onchange="toggleItem(' + it.cartItemId + ', this.checked)" />'
           + '<div class="book-thumb">' + img + '</div>'
           + '<div class="item-body">'
-          + (soldOut ? '<span class="badge-soldout">품절</span>' : '<span class="badge-delivery">오늘출발 · 무료배송 대상</span>')
+          + (soldOut ? '<span class="badge-soldout">' + (it.statusMessage || '구매 불가') + '</span>' : '<span class="badge-delivery">오늘출발 · 무료배송 대상</span>')
           + '<div class="item-title">' + title + '</div>'
           + '<div class="item-price">' + price.toLocaleString() + '원</div>'
           + '<div class="qty-row"><div class="qty-box">'
