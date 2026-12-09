@@ -39,4 +39,7 @@ public interface BookRepository extends JpaRepository<Book, Long> {
             Long id,
             Book.Status status
     );
+
+    // 교재 등록 시 ISBN 중복 확인
+    boolean existsByIsbn(String isbn);
 }
