@@ -55,6 +55,12 @@ public class Book extends BaseTimeEntity {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
     private Status status;
+    
+    // 낙관적 락용 버전 번호: 수정될 때마다 자동으로 +1 (주문 동시성용, 진형민 추가)
+    @Version
+    @org.hibernate.annotations.ColumnDefault("0")
+    @Column(nullable = false)
+    private long version;
 
     public enum Status {
         ON_SALE,
