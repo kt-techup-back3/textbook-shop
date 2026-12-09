@@ -56,4 +56,14 @@ public class Order extends BaseTimeEntity {
         this.orderItems.add(item);
         this.totalPrice += item.getOrderPrice() * quantity;
     }
+
+    /** 결제 완료로 바꾸기 (상태 확인은 OrderPaymentService 에서 먼저 해요) */
+    public void markPaid() {
+        this.status = OrderStatus.PAID;
+    }
+
+    /** 주문 취소로 바꾸기 (상태 확인은 OrderPaymentService 에서 먼저 해요) */
+    public void markCancelled() {
+        this.status = OrderStatus.CANCELLED;
+    }
 }

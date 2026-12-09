@@ -1,0 +1,17 @@
+package com.stacktion.textbook.order.dto;
+
+import jakarta.validation.constraints.NotNull;
+
+/**
+ * 모의 결제 요청
+ * 요청 예) { "amount": 45000 }
+ *
+ * 모의 결제 규칙 (진짜 결제사 대신 우리가 정한 규칙)
+ *   - 보낸 금액(amount)이 주문 총 금액과 같으면 → 결제 성공
+ *   - 다르면                                     → 결제 실패 (402 PAYMENT_FAILED)
+ */
+public record PaymentRequest(
+        @NotNull(message = "결제 금액은 필수입니다.")
+        Integer amount
+) {
+}
