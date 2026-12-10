@@ -2,6 +2,8 @@ package com.stacktion.textbook.order.entity;
 
 import com.stacktion.textbook.book.entity.Book;
 import com.stacktion.textbook.global.entity.BaseTimeEntity;
+import com.stacktion.textbook.global.exception.CustomException;
+import com.stacktion.textbook.global.exception.ErrorCode;
 import com.stacktion.textbook.member.entity.Member;
 import jakarta.persistence.*;
 import java.util.ArrayList;
@@ -57,13 +59,27 @@ public class Order extends BaseTimeEntity {
         this.totalPrice += item.getOrderPrice() * quantity;
     }
 
-    /** 결제 완료로 바꾸기 (상태 확인은 OrderPaymentService 에서 먼저 해요) */
+    /**
+     * 결제 완료로 바꾸기
+     * 결제대기(PENDING_PAYMENT) 주문만 결제할 수 있어요.
+     * 이미 결제했거나 취소된 주문이면 409 (INVALID_ORDER_STATUS)
+     */
     public void markPaid() {
+        if (this.status != OrderStatus.PENDING_PAYMENT) {
+            throw new CustomException(ErrorCode.INVALID_ORDER_STATUS);
+        }
         this.status = OrderStatus.PAID;
     }
 
-    /** 주문 취소로 바꾸기 (상태 확인은 OrderPaymentService 에서 먼저 해요) */
+    /**
+     * 주문 취소로 바꾸기
+     * 이미 취소된 주문이면 409 (INVALID_ORDER_STATUS)
+     * → 어디서 부르든 두 번 취소(재고 두 번 복구)를 막아요.
+     */
     public void markCancelled() {
+        if (this.status == OrderStatus.CANCELLED) {
+            throw new CustomException(ErrorCode.INVALID_ORDER_STATUS);
+        }
         this.status = OrderStatus.CANCELLED;
     }
 }
