@@ -42,7 +42,7 @@ import com.stacktion.textbook.member.repository.MemberRepository;
  *
  * 테스트 순서
  *   1. 담기   2. 조회   3. 수량 변경   4-1. 1개 삭제   4-2. 선택 삭제   4-3. 품절·판매중지 삭제
- *   5. 결제 진행 전 확인   6. 결제 완료 후 비우기   7. 취소 후 다시 담기
+ *   5. 결제 진행 전 확인   6. 결제 완료 후 비우기
  */
 @ExtendWith(MockitoExtension.class)
 class CartServiceTest {
@@ -583,35 +583,5 @@ class CartServiceTest {
         cartService.clearCartItemsAfterPayment(1L, List.of(10L));
 
         verify(cartItemRepository, never()).deleteAll(any());
-    }
-
-    // =====================================================================
-    // 7. 취소 후 장바구니에 다시 담기 (restoreCartItemsAfterCancel)
-    // =====================================================================
-
-    @Test
-    @DisplayName("다시 담기: 교재마다 담기(1번)를 불러 장바구니에 넣는다")
-    void restoreCartItemsAfterCancel_success() {
-        Member member = createMember(1L);
-        Book book = createBook(10L, 20000, 5, Book.Status.ON_SALE);
-        Cart cart = createCart(100L, member);
-
-        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
-        when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
-        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
-        when(cartItemRepository.save(any(CartItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        cartService.restoreCartItemsAfterCancel(1L, List.of(createAddRequest(10L, 2)));
-
-        verify(cartItemRepository).save(any(CartItem.class));
-    }
-
-    @Test
-    @DisplayName("다시 담기: 목록이 비어 있으면 아무 일도 하지 않는다")
-    void restoreCartItemsAfterCancel_empty() {
-        cartService.restoreCartItemsAfterCancel(1L, List.of());
-
-        verify(cartItemRepository, never()).save(any(CartItem.class));
     }
 }

@@ -264,25 +264,6 @@ public class CartService {
     }
 
     // =====================================================================
-    // 7. [결제 취소 연동] 취소한 교재를 장바구니에 다시 담기
-    //    - 담기(1번)를 교재마다 한 번씩 부른다
-    //    - 참고: 지금 주문 취소(OrderPaymentService)는 장바구니에 다시 넣지 않아서
-    //            이 메서드는 장바구니 API 로만 쓸 수 있다
-    // =====================================================================
-    @Transactional
-    public void restoreCartItemsAfterCancel(Long memberId, List<CartAddRequest> restoreRequests) {
-        // (1) 다시 담을 교재가 없으면 할 일 없음
-        if (restoreRequests == null || restoreRequests.isEmpty()) {
-            return;
-        }
-
-        // (2) 교재마다 담기
-        for (CartAddRequest request : restoreRequests) {
-            addCartItem(memberId, request);
-        }
-    }
-
-    // =====================================================================
     // [공통] 내 장바구니 항목 찾기
     //    - 항목이 없으면 404 (CART_ITEM_NOT_FOUND)
     //    - 다른 사람의 항목이면 403 (FORBIDDEN)
