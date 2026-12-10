@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.stacktion.textbook.book.dto.BookCreateRequest;
 import com.stacktion.textbook.book.dto.BookCreateResponse;
+import com.stacktion.textbook.book.dto.BookStatusUpdateRequest;
+import com.stacktion.textbook.book.dto.BookStatusUpdateResponse;
 import com.stacktion.textbook.book.dto.BookUpdateRequest;
 import com.stacktion.textbook.book.dto.BookUpdateResponse;
 import com.stacktion.textbook.book.entity.Book;
@@ -71,7 +73,6 @@ public class AdminBookService {
         try {
             // DB 제약조건 위반을 즉시 확인
             Book savedBook = bookRepository.saveAndFlush(book);
-
             return BookCreateResponse.from(savedBook);
 
         } catch (DataIntegrityViolationException e) {
@@ -170,6 +171,41 @@ public class AdminBookService {
             // 기타 DB 무결성 오류는 그대로 전달
             throw e;
         }
+    }
+
+    // 관리자 교재 판매 상태 변경
+    @Transactional
+    public BookStatusUpdateResponse updateBookStatus(
+            Long bookId,
+            BookStatusUpdateRequest request) {
+
+        Book.Status status = request.status();
+
+        // 판매 중지 및 판매 재개만 직접 지정 가능
+        // 품절 상태는 재고 수량에 따라 자동 관리
+        if (status == null || status == Book.Status.SOLD_OUT) {
+            throw new CustomException(ErrorCode.INVALID_INPUT);
+        }
+
+        // 판매 상태 변경 대상 교재 조회
+        Book book = bookRepository.findById(bookId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.BOOK_NOT_FOUND));
+
+        try {
+            // 기존 엔티티의 상태 변경 규칙 재사용
+            // 재고 수량은 변경하지 않음
+            book.changeStatus(status);
+
+        } catch (IllegalArgumentException e) {
+            // 재고와 판매 상태 불일치
+            throw new CustomException(ErrorCode.INVALID_STOCK_STATUS);
+        }
+
+        // 변경 감지 및 낙관적 락 충돌 즉시 확인
+        bookRepository.flush();
+
+        return BookStatusUpdateResponse.from(book);
     }
 
     // 선택 입력값 정규화

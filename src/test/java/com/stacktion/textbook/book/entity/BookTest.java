@@ -396,4 +396,95 @@ class BookTest {
         assertEquals(Book.Status.ON_SALE, book.getStatus());
         assertEquals(originalVersion, book.getVersion());
     }
+
+    // ------------------------------------------------------------------
+    // 관리자 교재 판매 상태 변경
+    // ------------------------------------------------------------------
+
+    // 21. 판매 중인 교재 판매 중지
+    @Test
+    void 판매_중인_교재_판매_중지() {
+        Book book = createBook(28000, 10, null, Book.Status.ON_SALE);
+
+        book.changeStatus(Book.Status.INACTIVE);
+
+        assertEquals(Book.Status.INACTIVE, book.getStatus());
+        assertEquals(10, book.getStockQuantity());
+    }
+
+    // 22. 품절 교재 판매 중지
+    @Test
+    void 품절_교재_판매_중지() {
+        Book book = createBook(28000, 0, null, Book.Status.SOLD_OUT);
+
+        book.changeStatus(Book.Status.INACTIVE);
+
+        assertEquals(Book.Status.INACTIVE, book.getStatus());
+        assertEquals(0, book.getStockQuantity());
+    }
+
+    // 23. 재고가 있는 교재 판매 재개
+    @Test
+    void 재고가_있는_교재_판매_재개() {
+        Book book = createBook(28000, 10, null, Book.Status.INACTIVE);
+
+        book.changeStatus(Book.Status.ON_SALE);
+
+        assertEquals(Book.Status.ON_SALE, book.getStatus());
+        assertEquals(10, book.getStockQuantity());
+    }
+
+    // 24. 재고가 없는 교재 판매 재개 실패
+    @Test
+    void 재고가_없는_교재_판매_재개_실패() {
+        Book book = createBook(28000, 0, null, Book.Status.INACTIVE);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> book.changeStatus(Book.Status.ON_SALE));
+
+        assertEquals("재고와 판매 상태가 일치하지 않습니다.",
+                exception.getMessage());
+        assertEquals(Book.Status.INACTIVE, book.getStatus());
+        assertEquals(0, book.getStockQuantity());
+    }
+
+    // 25. 동일한 판매 상태 재지정
+    @Test
+    void 동일한_판매_상태로_변경_가능() {
+        Book active = createBook(28000, 10, null, Book.Status.ON_SALE);
+        Book inactive = createBook(28000, 0, null, Book.Status.INACTIVE);
+
+        active.changeStatus(Book.Status.ON_SALE);
+        inactive.changeStatus(Book.Status.INACTIVE);
+
+        assertEquals(Book.Status.ON_SALE, active.getStatus());
+        assertEquals(10, active.getStockQuantity());
+        assertEquals(Book.Status.INACTIVE, inactive.getStatus());
+        assertEquals(0, inactive.getStockQuantity());
+    }
+
+    // 26. 판매 상태 이외의 정보 유지
+    @Test
+    void 판매_상태_변경_후_기본_정보와_재고_유지() {
+        Book book = new Book(
+                "Java 프로그래밍 입문", "테스트 저자", "테스트 출판사",
+                "9780000000019", "BACKEND", "Java 기초 학습 교재",
+                28000, 10, "https://example.com/book.jpg", Book.Status.ON_SALE);
+        long originalVersion = book.getVersion();
+
+        book.changeStatus(Book.Status.INACTIVE);
+
+        assertEquals(Book.Status.INACTIVE, book.getStatus());
+        assertEquals("Java 프로그래밍 입문", book.getTitle());
+        assertEquals("테스트 저자", book.getAuthor());
+        assertEquals("테스트 출판사", book.getPublisher());
+        assertEquals("9780000000019", book.getIsbn());
+        assertEquals("BACKEND", book.getCategory());
+        assertEquals("Java 기초 학습 교재", book.getDescription());
+        assertEquals(28000, book.getPrice());
+        assertEquals(10, book.getStockQuantity());
+        assertEquals("https://example.com/book.jpg", book.getImageUrl());
+        assertEquals(originalVersion, book.getVersion());
+    }
 }
