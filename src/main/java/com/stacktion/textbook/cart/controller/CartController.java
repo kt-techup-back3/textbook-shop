@@ -128,15 +128,4 @@ public class CartController {
         cartService.clearCartItemsAfterPayment(memberId, bookIds);
         return ApiResponse.ok(null, "결제 완료된 상품이 장바구니에서 비워졌습니다.");
     }
-
-    // 7. [결제 취소 연동] 주문 취소 시 장바구니 복원
-    @Operation(summary = "주문 취소 시 장바구니 복원",
-            description = "주문 취소 후 취소된 교재를 장바구니에 다시 담습니다.")
-    @PostMapping("/payment-cancel")
-    public ApiResponse<Void> restoreAfterCancel(
-            @AuthenticationPrincipal Long memberId,
-            @Valid @RequestBody List<CartAddRequest> restoreRequests) {
-        cartService.restoreCartItemsAfterCancel(memberId, restoreRequests);
-        return ApiResponse.ok(null, "취소된 주문 상품이 장바구니에 복원되었습니다.");
-    }
 }
