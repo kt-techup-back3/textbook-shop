@@ -14,6 +14,8 @@ import java.util.Optional;
 
 import com.stacktion.textbook.book.dto.BookCreateRequest;
 import com.stacktion.textbook.book.dto.BookCreateResponse;
+import com.stacktion.textbook.book.dto.BookStatusUpdateRequest;
+import com.stacktion.textbook.book.dto.BookStatusUpdateResponse;
 import com.stacktion.textbook.book.dto.BookUpdateRequest;
 import com.stacktion.textbook.book.dto.BookUpdateResponse;
 import com.stacktion.textbook.book.entity.Book;
@@ -1015,6 +1017,129 @@ class AdminBookServiceTest {
                 new ObjectOptimisticLockingFailureException(Book.class, 21L);
         doThrow(exception).when(bookRepository).flush();
         assertThatThrownBy(() -> adminBookService.updateBook(21L, request)).isSameAs(exception);
+        verify(bookRepository).flush();
+    }
+
+    // 관리자 교재 판매 상태 변경
+    private void assertStatusErrorCode(Book.Status status, ErrorCode code) {
+        assertThatThrownBy(() -> adminBookService.updateBookStatus(
+                21L, new BookStatusUpdateRequest(status)))
+                .isInstanceOfSatisfying(CustomException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(code));
+        verify(bookRepository, never()).flush();
+    }
+
+    // 31. 판매 중인 교재 판매 중지
+    @Test
+    @DisplayName("판매 중인 교재 판매 중지 성공")
+    void deactivatesOnSaleBook() {
+        Book book = mockExistingBook(Book.Status.ON_SALE, 10);
+        BookStatusUpdateResponse response = adminBookService.updateBookStatus(
+                21L, new BookStatusUpdateRequest(Book.Status.INACTIVE));
+        assertThat(response.bookId()).isEqualTo(21L);
+        assertThat(response.status()).isEqualTo(Book.Status.INACTIVE);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.INACTIVE);
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+        verify(bookRepository).flush();
+        verifyNoIsbnCheck();
+        verify(bookRepository, never()).save(any(Book.class));
+        verify(bookRepository, never()).saveAndFlush(any(Book.class));
+    }
+
+    // 32. 품절 교재 판매 중지
+    @Test
+    @DisplayName("품절 교재 판매 중지 성공")
+    void deactivatesSoldOutBook() {
+        Book book = mockExistingBook(Book.Status.SOLD_OUT, 0);
+        BookStatusUpdateResponse response = adminBookService.updateBookStatus(
+                21L, new BookStatusUpdateRequest(Book.Status.INACTIVE));
+        assertThat(response.bookId()).isEqualTo(21L);
+        assertThat(response.status()).isEqualTo(Book.Status.INACTIVE);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.INACTIVE);
+        assertThat(book.getStockQuantity()).isEqualTo(0);
+        verify(bookRepository).flush();
+        verifyNoIsbnCheck();
+        verify(bookRepository, never()).save(any(Book.class));
+        verify(bookRepository, never()).saveAndFlush(any(Book.class));
+    }
+
+    // 33. 재고가 있는 교재 판매 재개
+    @Test
+    @DisplayName("재고가 있는 교재 판매 재개 성공")
+    void resumesBookWithStock() {
+        Book book = mockExistingBook(Book.Status.INACTIVE, 10);
+        BookStatusUpdateResponse response = adminBookService.updateBookStatus(
+                21L, new BookStatusUpdateRequest(Book.Status.ON_SALE));
+        assertThat(response.bookId()).isEqualTo(21L);
+        assertThat(response.status()).isEqualTo(Book.Status.ON_SALE);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.ON_SALE);
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+        verify(bookRepository).flush();
+        verifyNoIsbnCheck();
+        verify(bookRepository, never()).save(any(Book.class));
+        verify(bookRepository, never()).saveAndFlush(any(Book.class));
+    }
+
+    // 34. 재고 없는 판매 재개 거부
+    @Test
+    @DisplayName("재고 0인 교재 판매 재개 시 INVALID_STOCK_STATUS")
+    void rejectsResumeWithoutStock() {
+        Book book = mockExistingBook(Book.Status.INACTIVE, 0);
+        assertStatusErrorCode(Book.Status.ON_SALE, ErrorCode.INVALID_STOCK_STATUS);
+        assertThat(book.getStatus()).isEqualTo(Book.Status.INACTIVE);
+        assertThat(book.getStockQuantity()).isZero();
+    }
+
+    // 35. 품절 직접 지정 거부
+    @Test
+    @DisplayName("SOLD_OUT 직접 지정 시 조회 이전 INVALID_INPUT")
+    void rejectsDirectSoldOutStatus() {
+        assertStatusErrorCode(Book.Status.SOLD_OUT, ErrorCode.INVALID_INPUT);
+        verify(bookRepository, never()).findById(21L);
+    }
+
+    // 36. null 상태 거부
+    @Test
+    @DisplayName("null 상태 요청 시 조회 이전 INVALID_INPUT")
+    void rejectsNullStatus() {
+        assertStatusErrorCode(null, ErrorCode.INVALID_INPUT);
+        verify(bookRepository, never()).findById(21L);
+    }
+
+    // 37. 교재 미존재
+    @Test
+    @DisplayName("존재하지 않는 교재 상태 변경 시 BOOK_NOT_FOUND")
+    void rejectsMissingBookOnStatusUpdate() {
+        when(bookRepository.findById(21L)).thenReturn(Optional.empty());
+        assertStatusErrorCode(Book.Status.INACTIVE, ErrorCode.BOOK_NOT_FOUND);
+    }
+
+    // 38. 동일 상태 재지정
+    @ParameterizedTest
+    @CsvSource({"ON_SALE,10", "INACTIVE,10", "INACTIVE,0"})
+    @DisplayName("동일 판매 상태 재지정 성공 및 재고 유지")
+    void allowsSameStatus(Book.Status status, int stock) {
+        Book book = mockExistingBook(status, stock);
+        BookStatusUpdateResponse response = adminBookService.updateBookStatus(
+                21L, new BookStatusUpdateRequest(status));
+        assertThat(response.bookId()).isEqualTo(21L);
+        assertThat(response.status()).isEqualTo(status);
+        assertThat(book.getStatus()).isEqualTo(status);
+        assertThat(book.getStockQuantity()).isEqualTo(stock);
+        verify(bookRepository).flush();
+    }
+
+    // 39. 낙관적 락 충돌 전달
+    @Test
+    @DisplayName("판매 상태 변경 중 낙관적 락 충돌 예외 그대로 전달")
+    void propagatesOptimisticLockFailureOnStatusUpdate() {
+        mockExistingBook(Book.Status.ON_SALE);
+        ObjectOptimisticLockingFailureException exception =
+                new ObjectOptimisticLockingFailureException(Book.class, 21L);
+        doThrow(exception).when(bookRepository).flush();
+        assertThatThrownBy(() -> adminBookService.updateBookStatus(
+                21L, new BookStatusUpdateRequest(Book.Status.INACTIVE)))
+                .isSameAs(exception);
         verify(bookRepository).flush();
     }
 }
