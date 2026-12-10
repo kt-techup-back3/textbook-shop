@@ -51,6 +51,7 @@ public class OrderPaymentService {
         Order order = findMyOrder(memberId, orderId);
 
         // (2) 결제대기가 아니면 결제할 수 없다 (이미 결제했거나 취소된 주문)
+        //     markPaid() 안에서도 한 번 더 막지만, 금액 확인(402)보다 먼저 409 를 주려고 여기서 먼저 확인
         if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
             throw new CustomException(ErrorCode.INVALID_ORDER_STATUS);
         }
@@ -85,6 +86,7 @@ public class OrderPaymentService {
         Order order = findMyOrder(memberId, orderId);
 
         // (2) 이미 취소된 주문이면 에러
+        //     markCancelled() 안에서도 한 번 더 막지만, 재고를 되돌리기 전에 멈추려고 여기서 먼저 확인
         if (order.getStatus() == OrderStatus.CANCELLED) {
             throw new CustomException(ErrorCode.INVALID_ORDER_STATUS);
         }
