@@ -1,5 +1,6 @@
 package com.stacktion.textbook.order.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 
 /**
@@ -11,6 +12,8 @@ import jakarta.validation.constraints.NotNull;
  *   - 다르면                                     → 결제 실패 (402 PAYMENT_FAILED)
  */
 public record PaymentRequest(
+
+        @Schema(description = "결제 금액 (주문 총 금액과 같아야 성공)", example = "28000")
         @NotNull(message = "결제 금액은 필수입니다.")
         Integer amount
 ) {
