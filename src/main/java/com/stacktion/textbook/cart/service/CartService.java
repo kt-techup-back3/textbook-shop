@@ -193,48 +193,90 @@ public class CartService {
         cartItemRepository.deleteAll(deleteTargets);
     }
 
-    // 5. [장바구니 -> 결제 진행] 선택 항목 유효성 검증 후 주문 데이터 반환
+    // =====================================================================
+    // 5. [장바구니 → 결제 진행] 선택한 항목을 결제해도 되는지 확인
+    //    - 선택한 항목이 하나도 없으면 400 (INVALID_INPUT)
+    //    - 없는 항목이 섞여 있으면 404, 남의 항목이면 403
+    //    - 결제 직전에 판매 중인지, 재고가 충분한지 다시 확인
+    // =====================================================================
     public List<CartItemResponse> prepareCheckout(Long memberId, List<Long> cartItemIds) {
+        // (1) 선택한 항목이 없으면 에러
         if (cartItemIds == null || cartItemIds.isEmpty()) {
             throw new CustomException(ErrorCode.INVALID_INPUT);
         }
 
-        List<CartItem> items = cartItemRepository.findAllById(cartItemIds);
-        if (items.size() != cartItemIds.size()) {
+        // (2) 선택한 항목 한 번에 가져오기. 개수가 다르면 없는 항목이 섞여 있다는 뜻
+        List<CartItem> cartItems = cartItemRepository.findAllById(cartItemIds);
+        if (cartItems.size() != cartItemIds.size()) {
             throw new CustomException(ErrorCode.CART_ITEM_NOT_FOUND);
         }
 
-        for (CartItem item : items) {
-            // 본인 장바구니 항목인지 검증
-            if (!item.getCart().getMember().getId().equals(memberId)) {
+        // (3) 항목마다 확인
+        for (CartItem cartItem : cartItems) {
+            // (3-1) 내 장바구니 항목인지
+            Long ownerId = cartItem.getCart().getMember().getId();
+            if (!ownerId.equals(memberId)) {
                 throw new CustomException(ErrorCode.FORBIDDEN);
             }
-            // 결제 직전 품절 및 재고 재검증
-            checkBookCanBuy(item.getBook(), item.getQuantity());
+            // (3-2) 지금도 살 수 있는 교재인지 (판매 중 + 재고)
+            checkBookCanBuy(cartItem.getBook(), cartItem.getQuantity());
         }
 
-        return items.stream().map(CartItemResponse::new).toList();
+        // (4) 엔티티 → 응답 DTO 로 바꿔서 돌려주기
+        List<CartItemResponse> responses = new ArrayList<>();
+        for (CartItem cartItem : cartItems) {
+            responses.add(new CartItemResponse(cartItem));
+        }
+        return responses;
     }
 
-    // 6. [결제 완료 연동] 결제 완료된 교재 장바구니 비우기
+    // =====================================================================
+    // 6. [결제 완료 연동] 결제한 교재를 장바구니에서 지우기
+    //    - 모의 결제(OrderPaymentService)가 성공하면 이 메서드를 부른다
+    //    - 결제한 교재만 지우고, 나머지 교재는 그대로 둔다
+    // =====================================================================
     @Transactional
     public void clearCartItemsAfterPayment(Long memberId, List<Long> bookIds) {
-        Cart cart = cartRepository.findByMemberId(memberId).orElse(null);
-        if (cart == null || bookIds == null || bookIds.isEmpty()) {
+        // (1) 지울 교재가 없으면 할 일 없음
+        if (bookIds == null || bookIds.isEmpty()) {
             return;
         }
-        List<CartItem> targetItems = cartItemRepository.findAllByCartId(cart.getId()).stream()
-                .filter(item -> bookIds.contains(item.getBook().getId()))
-                .toList();
-        cartItemRepository.deleteAll(targetItems);
+
+        // (2) 장바구니가 없으면 지울 것도 없다
+        Cart cart = cartRepository.findByMemberId(memberId).orElse(null);
+        if (cart == null) {
+            return;
+        }
+
+        // (3) 장바구니 항목 중에서 결제한 교재만 골라 담기
+        List<CartItem> cartItems = cartItemRepository.findAllByCartId(cart.getId());
+        List<CartItem> deleteTargets = new ArrayList<>();
+
+        for (CartItem cartItem : cartItems) {
+            Long bookId = cartItem.getBook().getId();
+            if (bookIds.contains(bookId)) {
+                deleteTargets.add(cartItem);
+            }
+        }
+
+        // (4) 골라낸 항목 삭제
+        cartItemRepository.deleteAll(deleteTargets);
     }
 
-    // 7. [결제 취소 연동] 주문 취소 시 장바구니 복원
+    // =====================================================================
+    // 7. [결제 취소 연동] 취소한 교재를 장바구니에 다시 담기
+    //    - 담기(1번)를 교재마다 한 번씩 부른다
+    //    - 참고: 지금 주문 취소(OrderPaymentService)는 장바구니에 다시 넣지 않아서
+    //            이 메서드는 장바구니 API 로만 쓸 수 있다
+    // =====================================================================
     @Transactional
     public void restoreCartItemsAfterCancel(Long memberId, List<CartAddRequest> restoreRequests) {
+        // (1) 다시 담을 교재가 없으면 할 일 없음
         if (restoreRequests == null || restoreRequests.isEmpty()) {
             return;
         }
+
+        // (2) 교재마다 담기
         for (CartAddRequest request : restoreRequests) {
             addCartItem(memberId, request);
         }

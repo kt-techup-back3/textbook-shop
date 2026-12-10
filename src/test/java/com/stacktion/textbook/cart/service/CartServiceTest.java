@@ -22,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.stacktion.textbook.book.entity.Book;
 import com.stacktion.textbook.book.repository.BookRepository;
 import com.stacktion.textbook.cart.dto.CartAddRequest;
+import com.stacktion.textbook.cart.dto.CartItemResponse;
 import com.stacktion.textbook.cart.dto.CartResponse;
 import com.stacktion.textbook.cart.entity.Cart;
 import com.stacktion.textbook.cart.entity.CartItem;
@@ -41,6 +42,7 @@ import com.stacktion.textbook.member.repository.MemberRepository;
  *
  * 테스트 순서
  *   1. 담기   2. 조회   3. 수량 변경   4-1. 1개 삭제   4-2. 선택 삭제   4-3. 품절·판매중지 삭제
+ *   5. 결제 진행 전 확인   6. 결제 완료 후 비우기   7. 취소 후 다시 담기
  */
 @ExtendWith(MockitoExtension.class)
 class CartServiceTest {
@@ -473,5 +475,143 @@ class CartServiceTest {
         cartService.deleteUnavailableItems(1L);
 
         verify(cartItemRepository, never()).deleteAll(any());
+    }
+
+    // =====================================================================
+    // 5. 결제 진행 전 확인 (prepareCheckout)
+    // =====================================================================
+
+    @Test
+    @DisplayName("결제 진행: 모두 내 항목이고 살 수 있으면 항목 정보를 돌려준다")
+    void prepareCheckout_success() {
+        Member member = createMember(1L);
+        Cart cart = createCart(100L, member);
+        CartItem item1 = createCartItem(500L, cart, createBook(10L, 20000, 5, Book.Status.ON_SALE), 2);
+        CartItem item2 = createCartItem(501L, cart, createBook(11L, 15000, 3, Book.Status.ON_SALE), 1);
+
+        when(cartItemRepository.findAllById(List.of(500L, 501L))).thenReturn(List.of(item1, item2));
+
+        List<CartItemResponse> result = cartService.prepareCheckout(1L, List.of(500L, 501L));
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getCartItemId()).isEqualTo(500L);
+        assertThat(result.get(0).getTotalPrice()).isEqualTo(40000);
+        assertThat(result.get(1).getCartItemId()).isEqualTo(501L);
+    }
+
+    @Test
+    @DisplayName("결제 진행: 선택한 항목이 없으면 400 INVALID_INPUT")
+    void prepareCheckout_empty() {
+        assertThatThrownBy(() -> cartService.prepareCheckout(1L, List.of()))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+    }
+
+    @Test
+    @DisplayName("결제 진행: 없는 항목이 섞이면 404 CART_ITEM_NOT_FOUND")
+    void prepareCheckout_notFound() {
+        Member member = createMember(1L);
+        Cart cart = createCart(100L, member);
+        CartItem item1 = createCartItem(500L, cart, createBook(10L, 20000, 5, Book.Status.ON_SALE), 1);
+
+        // 2개를 달라고 했는데 1개만 찾음
+        when(cartItemRepository.findAllById(List.of(500L, 999L))).thenReturn(List.of(item1));
+
+        assertThatThrownBy(() -> cartService.prepareCheckout(1L, List.of(500L, 999L)))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.CART_ITEM_NOT_FOUND));
+    }
+
+    @Test
+    @DisplayName("결제 진행: 남의 항목이면 403 FORBIDDEN")
+    void prepareCheckout_otherMember() {
+        Member owner = createMember(1L);
+        Cart cart = createCart(100L, owner);
+        CartItem item = createCartItem(500L, cart, createBook(10L, 20000, 5, Book.Status.ON_SALE), 1);
+
+        when(cartItemRepository.findAllById(List.of(500L))).thenReturn(List.of(item));
+
+        assertThatThrownBy(() -> cartService.prepareCheckout(2L, List.of(500L)))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.FORBIDDEN));
+    }
+
+    @Test
+    @DisplayName("결제 진행: 그사이 재고가 줄어 부족하면 409 OUT_OF_STOCK")
+    void prepareCheckout_outOfStock() {
+        Member member = createMember(1L);
+        Cart cart = createCart(100L, member);
+        // 3개 담았는데 재고는 2개
+        CartItem item = createCartItem(500L, cart, createBook(10L, 20000, 2, Book.Status.ON_SALE), 3);
+
+        when(cartItemRepository.findAllById(List.of(500L))).thenReturn(List.of(item));
+
+        assertThatThrownBy(() -> cartService.prepareCheckout(1L, List.of(500L)))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.OUT_OF_STOCK));
+    }
+
+    // =====================================================================
+    // 6. 결제 완료 후 장바구니 비우기 (clearCartItemsAfterPayment)
+    // =====================================================================
+
+    @Test
+    @DisplayName("결제 완료: 결제한 교재만 지우고 나머지는 남긴다")
+    void clearCartItemsAfterPayment_onlyPaidBooks() {
+        Member member = createMember(1L);
+        Cart cart = createCart(100L, member);
+        CartItem paidItem = createCartItem(500L, cart, createBook(10L, 20000, 5, Book.Status.ON_SALE), 1);
+        CartItem otherItem = createCartItem(501L, cart, createBook(11L, 15000, 5, Book.Status.ON_SALE), 1);
+
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findAllByCartId(100L)).thenReturn(List.of(paidItem, otherItem));
+
+        cartService.clearCartItemsAfterPayment(1L, List.of(10L));
+
+        verify(cartItemRepository).deleteAll(List.of(paidItem));
+    }
+
+    @Test
+    @DisplayName("결제 완료: 지울 교재 목록이 비어 있으면 아무 일도 하지 않는다")
+    void clearCartItemsAfterPayment_emptyBookIds() {
+        cartService.clearCartItemsAfterPayment(1L, List.of());
+
+        verify(cartItemRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    @DisplayName("결제 완료: 장바구니가 없으면 아무 일도 하지 않는다")
+    void clearCartItemsAfterPayment_noCart() {
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.empty());
+
+        cartService.clearCartItemsAfterPayment(1L, List.of(10L));
+
+        verify(cartItemRepository, never()).deleteAll(any());
+    }
+
+    // =====================================================================
+    // 7. 취소 후 장바구니에 다시 담기 (restoreCartItemsAfterCancel)
+    // =====================================================================
+
+    @Test
+    @DisplayName("다시 담기: 교재마다 담기(1번)를 불러 장바구니에 넣는다")
+    void restoreCartItemsAfterCancel_success() {
+        Member member = createMember(1L);
+        Book book = createBook(10L, 20000, 5, Book.Status.ON_SALE);
+        Cart cart = createCart(100L, member);
+
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+        when(cartItemRepository.save(any(CartItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        cartService.restoreCartItemsAfterCancel(1L, List.of(createAddRequest(10L, 2)));
+
+        verify(cartItemRepository).save(any(CartItem.class));
+    }
+
+    @Test
+    @DisplayName("다시 담기: 목록이 비어 있으면 아무 일도 하지 않는다")
+    void restoreCartItemsAfterCancel_empty() {
+        cartService.restoreCartItemsAfterCancel(1L, List.of());
+
+        verify(cartItemRepository, never()).save(any(CartItem.class));
     }
 }
