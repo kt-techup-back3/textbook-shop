@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>STACKTION BOOKS</title>
+  <style>
+    body { margin: 0; font-family: "Malgun Gothic", sans-serif; background: #F7F8FA; }
+
+    header {
+      background: #1E2A4A; color: white; padding: 16px 20px;
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    }
+    .logo { font-size: 22px; font-weight: bold; white-space: nowrap; }
+    .logo span { color: #5FD3D4; }
+    .menu { white-space: nowrap; }
+    .menu button { background: none; border: none; color: white; font-size: 14px; cursor: pointer; }
+    .menu a { color: white; text-decoration: none; font-size: 14px; margin-left: 14px; }
+
+    .search { flex: 1; max-width: 480px; display: flex; }
+    .search input { flex: 1; padding: 9px 12px; border: none; border-radius: 6px 0 0 6px; font-size: 14px; }
+    .search button { padding: 9px 16px; border: none; border-radius: 0 6px 6px 0; background: #0F8B8D; color: white; cursor: pointer; }
+
+    main { max-width: 1080px; margin: 0 auto; padding: 24px 20px; }
+    h2 { color: #1E2A4A; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tab {
+      padding: 7px 14px; border: 1px solid #D1D5DB; border-radius: 20px;
+      background: white; color: #374151; cursor: pointer; font-size: 14px;
+    }
+    .tab.active { background: #1E2A4A; border-color: #1E2A4A; color: white; }
+
+    .empty { color: #6B7280; padding: 40px 0; text-align: center; grid-column: 1 / -1; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
+
+    .card {
+      background: white; border: 1px solid #E5E7EB; border-radius: 10px; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .card img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; cursor: pointer; }  /* ✨ 7단계: 손가락 커서 */
+
+    .info {
+      padding: 12px 14px;
+      flex: 1;
+      display: flex; flex-direction: column;
+    }
+    .title { font-weight: bold; font-size: 15px; cursor: pointer; }   /* ✨ 7단계: 손가락 커서 */
+    .title:hover { text-decoration: underline; }                      /* ✨ 7단계: 마우스 올리면 밑줄 */
+    .meta { color: #6B7280; font-size: 13px; margin: 4px 0; }
+    .price { font-weight: bold; font-size: 16px; color: #1E2A4A; margin-bottom: 12px; }
+
+    .badge {
+      display: inline-block; font-size: 11px; padding: 2px 6px; margin-right: 4px;
+      border-radius: 4px; background: #D14343; color: white; vertical-align: middle;
+    }
+
+    .add-btn {
+      width: 100%; margin-top: auto; padding: 9px;
+      border: 1px solid #0F8B8D; border-radius: 6px;
+      background: white; color: #0F8B8D; font-weight: bold; cursor: pointer;
+    }
+    .add-btn:hover { background: #0F8B8D; color: white; }
+    .add-btn:disabled { border-color: #E5E7EB; color: #9CA3AF; background: white; cursor: default; }
+
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5);
+      display: none; align-items: center; justify-content: center;
+    }
+    .modal-bg.open { display: flex; }
+    .modal { background: white; padding: 24px; border-radius: 10px; width: 300px; }
+    .modal h3 { margin-top: 0; color: #1E2A4A; }
+    .modal input { width: 100%; padding: 10px; margin-bottom: 10px; box-sizing: border-box; }
+    .modal .error { color: #D14343; font-size: 13px; min-height: 18px; }
+    .modal button { padding: 8px 14px; margin-right: 6px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">STACKTION <span>BOOKS</span></div>
+
+    <form class="search" id="search-form">
+      <input id="keyword" type="text" placeholder="교재 제목을 검색하세요">
+      <button type="submit">검색</button>
+    </form>
+
+    <div class="menu">
+      <button id="login-btn">로그인</button>
+      <a href="/cart.html">장바구니</a>
+    </div>
+  </header>
+
+  <div class="modal-bg" id="login-modal">
+    <form class="modal" id="login-form">
+      <h3>로그인</h3>
+      <input id="email" type="email" placeholder="이메일" required>
+      <input id="password" type="password" placeholder="비밀번호" required>
+      <p class="error" id="login-error"></p>
+      <button type="submit">로그인</button>
+      <button type="button" id="close-btn">닫기</button>
+    </form>
+  </div>
+
+  <main>
+    <div class="tabs" id="tabs"></div>
+    <h2 id="list-title">전체 교재</h2>
+    <div id="book-list" class="grid"></div>
+  </main>
+
+  <script>
+    // ================= 로그인 =================
+    const TOKEN_KEY = 'stacktion_jwt';
+
+    function getToken() {
+      return localStorage.getItem(TOKEN_KEY);
+    }
+
+    function renderLoginButton() {
+      document.getElementById('login-btn').textContent = getToken() ? '로그아웃' : '로그인';
+    }
+
+    function openLogin() {
+      document.getElementById('login-error').textContent = '';
+      document.getElementById('login-modal').classList.add('open');
+    }
+
+    function closeLogin() {
+      document.getElementById('login-modal').classList.remove('open');
+    }
+
+    document.getElementById('login-btn').addEventListener('click', function () {
+      if (getToken()) {
+        localStorage.removeItem(TOKEN_KEY);
+        renderLoginButton();
+        alert('로그아웃했습니다.');
+      } else {
+        openLogin();
+      }
+    });
+
+    document.getElementById('close-btn').addEventListener('click', closeLogin);
+
+    document.getElementById('login-form').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const response = await fetch('/api/members/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value
+        })
+      });
+      const body = await response.json();
+      if (body.success) {
+        localStorage.setItem(TOKEN_KEY, body.data.accessToken);
+        closeLogin();
+        renderLoginButton();
+        alert('로그인했습니다.');
+      } else {
+        document.getElementById('login-error').textContent = body.message;
+      }
+    });
+
+    // ================= 교재 목록 =================
+    const DEFAULT_COVERS = [
+      '/images/image_stacktion1.jpg',
+      '/images/image_stacktion2.jpg',
+      '/images/image_stacktion3.jpg'
+    ];
+
+    async function loadBooks(url, title) {
+      document.getElementById('list-title').textContent = title;
+
+      const list = document.getElementById('book-list');
+      list.innerHTML = '';
+
+      const response = await fetch(url);
+      const body = await response.json();
+      const books = Array.isArray(body.data) ? body.data : body.data.content;
+
+      if (!books || books.length === 0) {
+        list.innerHTML = '<p class="empty">교재가 없어요 😢</p>';
+        return;
+      }
+
+      books.forEach(function (book) {
+        list.appendChild(makeCard(book));
+      });
+    }
+
+    function makeCard(book) {
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      // ✨ 7단계: 상세 페이지로 이동하는 함수
+      //    ?bookId=23 처럼 "몇 번 책인지"를 주소 뒤에 붙여서 넘겨요 (쿼리 파라미터)
+      function goDetail() {
+        location.href = '/book-detail.html?bookId=' + book.bookId;
+      }
+
+      const img = document.createElement('img');
+      img.src = book.imageUrl || DEFAULT_COVERS[book.bookId % 3];
+      img.alt = book.title;
+      img.addEventListener('click', goDetail);   // ✨ 7단계: 표지 클릭 → 상세
+
+      const info = document.createElement('div');
+      info.className = 'info';
+
+      const title = document.createElement('div');
+      title.className = 'title';
+      if (book.isRequired) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = '필수';
+        title.appendChild(badge);
+      }
+      title.appendChild(document.createTextNode(book.title));
+      title.addEventListener('click', goDetail);  // ✨ 7단계: 제목 클릭 → 상세
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = book.author + ' · ' + book.publisher;
+
+      const price = document.createElement('div');
+      price.className = 'price';
+      price.textContent = book.price.toLocaleString('ko-KR') + '원';
+
+      const button = document.createElement('button');
+      button.className = 'add-btn';
+      if (book.status === 'ON_SALE') {
+        button.textContent = '장바구니 담기';
+      } else {
+        button.textContent = '구매 불가';
+        button.disabled = true;
+      }
+      button.addEventListener('click', function () {
+        addToCart(book);
+      });
+
+      info.appendChild(title);
+      info.appendChild(meta);
+      info.appendChild(price);
+      info.appendChild(button);
+      card.appendChild(img);
+      card.appendChild(info);
+      return card;
+    }
+
+    // ================= 장바구니 담기 =================
+    async function addToCart(book) {
+      const token = getToken();
+      if (!token) {
+        openLogin();
+        return;
+      }
+
+      const response = await fetch('/api/cart-items', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({ bookId: book.bookId, quantity: 1 })
+      });
+
+      if (response.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        renderLoginButton();
+        alert('로그인이 만료됐어요. 다시 로그인해 주세요.');
+        openLogin();
+        return;
+      }
+
+      const body = await response.json();
+      if (body.success) {
+        alert('"' + book.title + '" 장바구니에 담았습니다! 🛒');
+      } else {
+        alert(body.message);
+      }
+    }
+
+    // ================= 검색 =================
+    document.getElementById('search-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      const keyword = document.getElementById('keyword').value.trim();
+      setActiveTab(null);
+
+      if (keyword === '') {
+        loadBooks('/api/books', '전체 교재');
+        return;
+      }
+      loadBooks('/api/books?keyword=' + encodeURIComponent(keyword),
+                '"' + keyword + '" 검색 결과');
+    });
+
+    // ================= 과정 탭 =================
+    function setActiveTab(selectedButton) {
+      document.querySelectorAll('.tab').forEach(function (tab) {
+        tab.classList.remove('active');
+      });
+      if (selectedButton) {
+        selectedButton.classList.add('active');
+      }
+    }
+
+    function makeTab(text, onClick) {
+      const tab = document.createElement('button');
+      tab.className = 'tab';
+      tab.textContent = text;
+      tab.addEventListener('click', function () {
+        setActiveTab(tab);
+        document.getElementById('keyword').value = '';
+        onClick();
+      });
+      document.getElementById('tabs').appendChild(tab);
+      return tab;
+    }
+
+    async function loadCourses() {
+      const allTab = makeTab('전체 교재', function () {
+        loadBooks('/api/books', '전체 교재');
+      });
+      setActiveTab(allTab);
+
+      const response = await fetch('/api/courses');
+      const body = await response.json();
+      const courses = Array.isArray(body.data) ? body.data : (body.data.content || []);
+
+      courses.forEach(function (course) {
+        if (course.isActive === false) return;
+        const name = course.name || course.title;
+        makeTab(name, function () {
+          loadBooks('/api/courses/' + course.courseId + '/books', name + ' 교재');
+        });
+      });
+    }
+
+    // ================= 시작 =================
+    renderLoginButton();
+    loadCourses();
+    loadBooks('/api/books', '전체 교재');
+  </script>
+</body>
+</html>
