@@ -4,65 +4,126 @@
   <meta charset="UTF-8">
   <title>교재 상세 | STACKTION BOOKS</title>
   <style>
-    body { margin: 0; font-family: "Malgun Gothic", sans-serif; background: #F7F8FA; }
+    body { margin: 0; font-family: "Malgun Gothic", sans-serif; background: white; color: #222; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
 
-    /* 헤더: my-books.html과 같은 모양 */
-    header {
-      background: #1E2A4A; color: white; padding: 16px 20px;
-      display: flex; justify-content: space-between; align-items: center;
+    /* ===== 헤더: my-books.html과 같은 모양 ===== */
+    .top { display: flex; align-items: center; gap: 28px; padding: 20px; }
+    .logo { font-size: 26px; font-weight: bold; color: #1E2A4A; white-space: nowrap; text-decoration: none; }
+    .logo span { color: #0F8B8D; }
+
+    .search {
+      flex: 1; max-width: 520px; display: flex; align-items: center;
+      border: 2px solid #0F8B8D; border-radius: 30px; padding: 4px 6px 4px 20px;
     }
-    .logo { font-size: 22px; font-weight: bold; color: white; text-decoration: none; }
-    .logo span { color: #5FD3D4; }
-    .menu a { color: white; text-decoration: none; font-size: 14px; margin-left: 14px; }
+    .search input { flex: 1; border: none; outline: none; font-size: 15px; padding: 8px 0; }
+    .search button {
+      border: none; background: #0F8B8D; color: white; border-radius: 20px;
+      padding: 8px 18px; font-size: 14px; cursor: pointer;
+    }
 
-    main { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
-    .back { display: inline-block; margin-bottom: 16px; color: #6B7280; text-decoration: none; }
+    .menu { margin-left: auto; white-space: nowrap; font-size: 13px; }
+    .menu a { color: #555; text-decoration: none; margin-left: 12px; }
+
+    .nav { border-bottom: 1px solid #E5E7EB; }
+    .nav .wrap { display: flex; align-items: stretch; }
+    .nav-title {
+      width: 200px; background: #0F8B8D; color: white; font-weight: bold; text-decoration: none;
+      padding: 14px 20px; box-sizing: border-box; font-size: 16px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 24px; padding-left: 24px; font-size: 15px; }
+    .nav-links a { color: #222; text-decoration: none; }
+    .nav-links a:hover { color: #0F8B8D; }
+
+    /* ===== 본문 ===== */
+    main.wrap { padding: 20px 20px 60px; }
+    .back { display: inline-block; margin-bottom: 20px; color: #888; font-size: 13px; text-decoration: none; }
+    .back:hover { color: #0F8B8D; }
 
     /* 왼쪽 표지 + 오른쪽 정보 (2칸) */
-    .detail {
-      display: flex; gap: 40px; background: white;
-      border: 1px solid #E5E7EB; border-radius: 12px; padding: 32px;
+    .detail { display: flex; gap: 48px; }
+    .detail img {
+      width: 400px; aspect-ratio: 3 / 4; object-fit: cover;
+      border-radius: 16px; border: 1px solid #EEF0F3;
     }
-    .detail img { width: 320px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; }
     .info { flex: 1; display: flex; flex-direction: column; }
 
-    .category { color: #0F8B8D; font-size: 13px; font-weight: bold; }
-    .title { font-size: 26px; font-weight: bold; color: #1E2A4A; margin: 6px 0 10px; }
-    .meta { color: #6B7280; font-size: 14px; }
-    .price { font-size: 28px; font-weight: bold; color: #1E2A4A; margin: 20px 0 6px; }
-    .stock { font-size: 14px; color: #374151; }
+    .category {
+      align-self: flex-start; background: #E6F4F4; color: #0F8B8D;
+      font-size: 12px; font-weight: bold; padding: 4px 10px; border-radius: 12px;
+    }
+    .title { font-size: 26px; line-height: 1.4; margin: 12px 0 8px; }
+    .meta { color: #888; font-size: 14px; padding-bottom: 20px; border-bottom: 1px solid #E5E7EB; }
+    .price { font-size: 32px; font-weight: bold; color: #D14343; margin: 20px 0; }
 
-    /* 수량 + 버튼 영역 */
-    .qty { margin-top: 20px; display: flex; align-items: center; gap: 10px; font-size: 14px; }
-    .qty input { width: 70px; padding: 8px; font-size: 15px; text-align: center; }
-    .total { font-size: 15px; color: #1E2A4A; font-weight: bold; }
+    /* 배송·재고 안내 줄 */
+    .rows { border-top: 1px solid #E5E7EB; border-bottom: 1px solid #E5E7EB; padding: 14px 0; font-size: 14px; }
+    .row { display: flex; padding: 6px 0; }
+    .row .label { width: 90px; color: #888; }
+    .stock { color: #222; }
+
+    /* 수량 + 합계 */
+    .qty {
+      margin-top: 20px; display: flex; align-items: center; justify-content: space-between;
+      background: #F7F8FA; border-radius: 12px; padding: 16px 20px; font-size: 14px;
+    }
+    .qty input {
+      width: 70px; padding: 8px; font-size: 15px; text-align: center;
+      border: 1px solid #D1D5DB; border-radius: 8px; margin-left: 10px;
+    }
+    .total { font-size: 18px; color: #D14343; font-weight: bold; }
+
     .buttons { display: flex; gap: 10px; margin-top: 16px; }
     .buttons button {
-      flex: 1; padding: 13px; font-size: 15px; font-weight: bold;
-      border-radius: 8px; cursor: pointer;
+      flex: 1; padding: 16px; font-size: 16px; font-weight: bold;
+      border-radius: 30px; cursor: pointer;
     }
-    .cart-btn { background: white; color: #0F8B8D; border: 1px solid #0F8B8D; }
-    .buy-btn  { background: #1E2A4A; color: white; border: 1px solid #1E2A4A; }
+    .cart-btn { background: white; color: #0F8B8D; border: 2px solid #0F8B8D; }
+    .buy-btn  { background: #0F8B8D; color: white; border: 2px solid #0F8B8D; }
     .buttons button:disabled { background: #F3F4F6; color: #9CA3AF; border-color: #E5E7EB; cursor: default; }
 
-    .desc {
-      margin-top: 28px; padding-top: 20px; border-top: 1px solid #E5E7EB;
-      color: #374151; line-height: 1.7; white-space: pre-line;   /* 줄바꿈 그대로 보여주기 */
+    /* 교재 소개: 아래에 넓게 */
+    .desc-box { margin-top: 50px; }
+    .desc-tab {
+      display: inline-block; padding: 12px 28px; font-weight: bold; color: #0F8B8D;
+      border-bottom: 3px solid #0F8B8D;
     }
-    .desc h3 { margin: 0 0 8px; font-size: 16px; color: #1E2A4A; }
+    .desc {
+      border-top: 1px solid #E5E7EB; padding: 28px 4px;
+      color: #374151; line-height: 1.8; white-space: pre-line;   /* 줄바꿈 그대로 보여주기 */
+    }
   </style>
 </head>
 <body>
 
   <header>
-    <a class="logo" href="/my-books.html">STACKTION <span>BOOKS</span></a>
-    <div class="menu">
-      <a href="/my-books.html">교재 목록</a>
-      <a href="/cart.html">장바구니</a>
+    <div class="wrap top">
+      <a class="logo" href="/my-books.html">STACKTION <span>BOOKS</span></a>
+
+      <!-- 검색하면 목록 화면으로 넘어가서 검색 결과를 보여줘요 -->
+      <form class="search" action="/my-books.html" method="get">
+        <input name="keyword" type="text" placeholder="어떤 교재를 찾으세요?">
+        <button type="submit">검색</button>
+      </form>
+
+      <div class="menu">
+        <a href="/my-books.html">교재 목록</a>
+        <a href="/cart.html">장바구니</a>
+      </div>
     </div>
+
+    <nav class="nav">
+      <div class="wrap">
+        <a class="nav-title" href="/my-books.html">☰ 과정별 교재</a>
+        <div class="nav-links">
+          <a href="/my-books.html">전체 교재</a>
+          <a href="/cart.html">장바구니</a>
+        </div>
+      </div>
+    </nav>
   </header>
 
-  <main>
+  <main class="wrap">
     <a class="back" href="/my-books.html">← 목록으로</a>
 
     <div class="detail">
@@ -72,12 +133,14 @@
         <div class="title" id="title">불러오는 중...</div>
         <div class="meta" id="meta"></div>
         <div class="price" id="price"></div>
-        <div class="stock" id="stock"></div>
+
+        <div class="rows">
+          <div class="row"><span class="label">재고</span><span class="stock" id="stock"></span></div>
+        </div>
 
         <!-- 수량 선택 + 합계 -->
         <div class="qty">
-          수량
-          <input id="quantity" type="number" value="1" min="1">
+          <label>수량 <input id="quantity" type="number" value="1" min="1"></label>
           <span class="total" id="total"></span>
         </div>
 
@@ -86,12 +149,12 @@
           <button class="cart-btn" id="cart-btn">장바구니 담기</button>
           <button class="buy-btn" id="buy-btn">바로 구매</button>
         </div>
-
-        <div class="desc">
-          <h3>교재 소개</h3>
-          <div id="desc"></div>
-        </div>
       </div>
+    </div>
+
+    <div class="desc-box">
+      <div class="desc-tab">교재 소개</div>
+      <div class="desc" id="desc"></div>
     </div>
   </main>
 
@@ -155,11 +218,11 @@
 
       document.getElementById('cover').src = book.imageUrl || DEFAULT_COVERS[book.bookId % 3];
       document.getElementById('cover').alt = book.title;
-      document.getElementById('category').textContent = book.category;
+      document.getElementById('category').textContent = book.category || '교재';
       document.getElementById('title').textContent = book.title;
-      document.getElementById('meta').textContent = book.author + ' · ' + book.publisher;
+      document.getElementById('meta').textContent = book.publisher ? book.author + ' · ' + book.publisher : book.author;
       document.getElementById('price').textContent = book.price.toLocaleString('ko-KR') + '원';
-      document.getElementById('stock').textContent = '남은 재고: ' + book.stockQuantity + '권';
+      document.getElementById('stock').textContent = book.stockQuantity > 0 ? book.stockQuantity + '권 남음' : '재고 준비중';
       document.getElementById('desc').textContent = book.description || '교재 설명이 없습니다.';
 
       // 수량 최대값 = 재고
