@@ -2,7 +2,7 @@
 	"info": {
 		"_postman_id": "f22eff16-38bb-4db9-a0ef-4fad13ee1e14",
 		"name": "STACKTION - 회원 주문",
-		"description": "회원가입 → 로그인(토큰 자동 저장) → 내 정보 조회 + 실패 케이스(409/400/401)\n\n사용법: 서버를 켜고, 컬렉션 ⋯ → Run collection 으로 위에서부터 순서대로 실행하세요.  \nbaseUrl은 컬렉션 Variables 탭에서 각자 포트에 맞게 바꾸세요. (기본 [http://localhost:8181](http://localhost:8181))",
+		"description": "회원가입 → 로그인(토큰 자동 저장) → 내 정보 조회 + 실패 케이스(409/400/401)\n\n사용법: 서버를 켜고, 컬렉션 ⋯ → Run collection 으로 위에서부터 순서대로 실행하세요.  \nbaseUrl은 컬렉션 Variables 탭에서 각자 포트에 맞게 바꾸세요. (기본 [http://localhost:8080](http://localhost:8080), 포트를 바꿔 쓰는 경우 예: 8181)",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
 		"_exporter_id": "60755581",
 		"_collection_link": "https://go.postman.co/collection/60755581-f22eff16-38bb-4db9-a0ef-4fad13ee1e14?source=collection_link"
@@ -364,7 +364,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\"items\": [{\"bookId\": 23, \"quantity\": 1}]}",
+							"raw": "{\n  \"items\": [\n    { \"bookId\": \"{{bookId}}\", \"quantity\": 1 }\n  ]\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -508,7 +508,7 @@
 	"variable": [
 		{
 			"key": "baseUrl",
-			"value": "http://localhost:8181"
+			"value": "http://localhost:8080"
 		},
 		{
 			"key": "testEmail",
