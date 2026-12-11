@@ -39,9 +39,14 @@ public class ReviewService {
     // 리뷰 작성
     @Transactional
     public ReviewResponse createReview(
+            Long bookId,
             Long memberId,
             ReviewCreateRequest request
     ) {
+
+        if (request.orderItemId() == null || request.rating() == null) {
+            throw new CustomException(ErrorCode.INVALID_INPUT);
+        }
 
         OrderItem orderItem = orderItemRepository
                 .findDetailById(request.orderItemId())
@@ -50,6 +55,11 @@ public class ReviewService {
 
         if (!orderItem.getOrder().getMember().getId().equals(memberId)) {
             throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+
+        // URL의 교재 ID와 주문 상품의 교재 ID 일치 검증
+        if (!orderItem.getBook().getId().equals(bookId)) {
+            throw new CustomException(ErrorCode.INVALID_INPUT);
         }
 
         if (orderItem.getOrder().getStatus() != OrderStatus.PAID) {
