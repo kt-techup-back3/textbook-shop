@@ -1,309 +1,542 @@
 {
-  "info": {
-    "_postman_id": "d24127c9-3af6-42ed-b2c7-a65643ef27c3",
-    "name": "STACKTION - 회원",
-    "description": "회원가입 → 로그인(토큰 자동 저장) → 내 정보 조회 + 실패 케이스(409/400/401)\n\n사용법: 서버를 켜고, 컬렉션 ⋯ → Run collection 으로 위에서부터 순서대로 실행하세요.\nbaseUrl은 컬렉션 Variables 탭에서 각자 포트에 맞게 바꾸세요. (기본 http://localhost:8080)",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "item": [
-    {
-      "name": "① 회원가입",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/members/signup",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "members",
-            "signup"
-          ]
-        },
-        "description": "새 회원을 만듭니다. 이메일은 실행할 때마다 자동으로 바뀝니다.",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"name\": \"포스트맨테스트\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "// 실행할 때마다 새 이메일을 만들어서 '이미 가입된 이메일' 에러가 나지 않게 해요.",
-              "pm.collectionVariables.set('testEmail', 'postman_' + Date.now() + '@stacktion.com');"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('201 Created', () => pm.response.to.have.status(201));",
-              "pm.test('success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
-              "pm.test('권한은 USER', () => pm.expect(pm.response.json().data.role).to.eql('USER'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "② 로그인 (토큰 자동 저장)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/members/login",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "members",
-            "login"
-          ]
-        },
-        "description": "로그인하고, 받은 토큰을 accessToken 변수에 자동 저장합니다.",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "const json = pm.response.json();",
-              "pm.test('Bearer 토큰 발급', () => pm.expect(json.data.tokenType).to.eql('Bearer'));",
-              "// 받은 토큰을 accessToken 변수에 저장 → 다음 요청들이 자동으로 사용해요.",
-              "pm.collectionVariables.set('accessToken', json.data.accessToken);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "③ 내 정보 조회",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/members/me",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "members",
-            "me"
-          ]
-        },
-        "description": "②에서 저장한 토큰으로 내 정보를 조회합니다.",
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{accessToken}}",
-              "type": "string"
-            }
-          ]
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('가입한 이메일과 같음', () => pm.expect(pm.response.json().data.email).to.eql(pm.collectionVariables.get('testEmail')));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "④ [실패] 같은 이메일로 다시 가입 → 409",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/members/signup",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "members",
-            "signup"
-          ]
-        },
-        "description": "",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"name\": \"포스트맨테스트\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
-              "pm.test('code = DUPLICATE_EMAIL', () => pm.expect(pm.response.json().data.code).to.eql('DUPLICATE_EMAIL'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "⑤ [실패] 이메일 형식 오류 → 400",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/members/signup",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "members",
-            "signup"
-          ]
-        },
-        "description": "",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"password123\",\n  \"name\": \"포스트맨테스트\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
-              "pm.test('code = INVALID_INPUT', () => pm.expect(pm.response.json().data.code).to.eql('INVALID_INPUT'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "⑥ [실패] 토큰 없이 내 정보 조회 → 401",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/members/me",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "members",
-            "me"
-          ]
-        },
-        "description": "",
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
-              "pm.test('code = UNAUTHORIZED', () => pm.expect(pm.response.json().data.code).to.eql('UNAUTHORIZED'));"
-            ]
-          }
-        }
-      ]
-    }
-  ],
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8080"
-    },
-    {
-      "key": "testEmail",
-      "value": ""
-    },
-    {
-      "key": "testPassword",
-      "value": "password123"
-    },
-    {
-      "key": "accessToken",
-      "value": ""
-    }
-  ]
+	"info": {
+		"_postman_id": "f22eff16-38bb-4db9-a0ef-4fad13ee1e14",
+		"name": "STACKTION - 회원 주문",
+		"description": "회원가입 → 로그인(토큰 자동 저장) → 내 정보 조회 + 실패 케이스(409/400/401)\n\n사용법: 서버를 켜고, 컬렉션 ⋯ → Run collection 으로 위에서부터 순서대로 실행하세요.  \nbaseUrl은 컬렉션 Variables 탭에서 각자 포트에 맞게 바꾸세요. (기본 [http://localhost:8181](http://localhost:8181))",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "60755581",
+		"_collection_link": "https://go.postman.co/collection/60755581-f22eff16-38bb-4db9-a0ef-4fad13ee1e14?source=collection_link"
+	},
+	"item": [
+		{
+			"name": "1.회원",
+			"item": [
+				{
+					"name": "① 회원가입",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// 실행할 때마다 새 이메일을 만들어서 '이미 가입된 이메일' 에러가 나지 않게 해요.",
+									"pm.collectionVariables.set('testEmail', 'postman_' + Date.now() + '@stacktion.com');"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('201 Created', () => pm.response.to.have.status(201));",
+									"pm.test('success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+									"pm.test('권한은 USER', () => pm.expect(pm.response.json().data.role).to.eql('USER'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"name\": \"포스트맨테스트\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/members/signup",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"members",
+								"signup"
+							]
+						},
+						"description": "새 회원을 만듭니다. 이메일은 실행할 때마다 자동으로 바뀝니다."
+					},
+					"response": []
+				},
+				{
+					"name": "② 로그인 (토큰 자동 저장)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 OK', () => pm.response.to.have.status(200));",
+									"const json = pm.response.json();",
+									"pm.test('Bearer 토큰 발급', () => pm.expect(json.data.tokenType).to.eql('Bearer'));",
+									"// 받은 토큰을 accessToken 변수에 저장 → 다음 요청들이 자동으로 사용해요.",
+									"pm.collectionVariables.set('accessToken', json.data.accessToken);"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/members/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"members",
+								"login"
+							]
+						},
+						"description": "로그인하고, 받은 토큰을 accessToken 변수에 자동 저장합니다."
+					},
+					"response": []
+				},
+				{
+					"name": "③ 내 정보 조회",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('가입한 이메일과 같음', () => pm.expect(pm.response.json().data.email).to.eql(pm.collectionVariables.get('testEmail')));"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{accessToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/members/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"members",
+								"me"
+							]
+						},
+						"description": "②에서 저장한 토큰으로 내 정보를 조회합니다."
+					},
+					"response": []
+				},
+				{
+					"name": "④ [실패] 같은 이메일로 다시 가입 → 409",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+									"pm.test('code = DUPLICATE_EMAIL', () => pm.expect(pm.response.json().data.code).to.eql('DUPLICATE_EMAIL'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"name\": \"포스트맨테스트\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/members/signup",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"members",
+								"signup"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "⑤ [실패] 이메일 형식 오류 → 400",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+									"pm.test('code = INVALID_INPUT', () => pm.expect(pm.response.json().data.code).to.eql('INVALID_INPUT'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"password123\",\n  \"name\": \"포스트맨테스트\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/members/signup",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"members",
+								"signup"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "⑥ [실패] 토큰 없이 내 정보 조회 → 401",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+									"pm.test('code = UNAUTHORIZED', () => pm.expect(pm.response.json().data.code).to.eql('UNAUTHORIZED'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/members/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"members",
+								"me"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "2.주문흐름",
+			"item": [
+				{
+					"name": "교재 목록 조회",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const json = pm.response.json();",
+									"const book = json.data.content.find(b => b.status === 'ON_SALE' && b.stockQuantity > 0);",
+									"",
+									"pm.test('판매중인 교재가 있다', () => pm.expect(book).to.not.be.undefined);",
+									"",
+									"pm.collectionVariables.set('bookId', book.bookId);",
+									"pm.collectionVariables.set('stockBefore', book.stockQuantity);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/books",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"books"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "주문생성",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('201 주문 생성', () => pm.response.to.have.status(201));",
+									"",
+									"const json = pm.response.json();",
+									"pm.test('결제대기 상태', () => pm.expect(json.data.status).to.eql('PENDING_PAYMENT'));",
+									"",
+									"pm.collectionVariables.set('orderId', json.data.orderId);",
+									"pm.collectionVariables.set('totalPrice', json.data.totalPrice);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"items\": [{\"bookId\": 23, \"quantity\": 1}]}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/orders",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"orders"
+							]
+						},
+						"description": "새 회원을 만듭니다. 이메일은 실행할 때마다 자동으로 바뀝니다."
+					},
+					"response": []
+				},
+				{
+					"name": "모의 결제",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 결제 성공', () => pm.response.to.have.status(200));",
+									"pm.test('success true', () => pm.expect(pm.response.json().success).to.eql(true));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"amount\": \"{{totalPrice}}\" }",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/orders/{{orderId}}/payment",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"orders",
+								"{{orderId}}",
+								"payment"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "주문 취소",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 취소 성공', () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/orders/{{orderId}}/cancel",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"orders",
+								"{{orderId}}",
+								"cancel"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "재고 복구 확인",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const json = pm.response.json();",
+									"const stockBefore = Number(pm.collectionVariables.get('stockBefore'));",
+									"",
+									"pm.test('취소 후 재고가 원래대로 돌아왔다', () => {",
+									"    pm.expect(json.data.stockQuantity).to.eql(stockBefore);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/books/{{bookId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"books",
+								"{{bookId}}"
+							]
+						}
+					},
+					"response": []
+				}
+			],
+			"auth": {
+				"type": "bearer",
+				"bearer": [
+					{
+						"key": "token",
+						"value": "{{accessToken}}",
+						"type": "string"
+					}
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8181"
+		},
+		{
+			"key": "testEmail",
+			"value": ""
+		},
+		{
+			"key": "testPassword",
+			"value": "password123"
+		},
+		{
+			"key": "bookId",
+			"value": ""
+		},
+		{
+			"key": "stockBefore",
+			"value": ""
+		},
+		{
+			"key": "orderId",
+			"value": ""
+		},
+		{
+			"key": "totalPrice",
+			"value": ""
+		},
+		{
+			"key": "accessToken",
+			"secret": true
+		}
+	]
 }
