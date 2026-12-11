@@ -4,70 +4,150 @@
   <meta charset="UTF-8" />
   <title>장바구니 - STACKTION</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
-    body { background: #f4f6f8; color: #1e293b; padding-bottom: 60px; }
-    .container { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
-    .dev-bar { background: #0f172a; color: #f8fafc; padding: 12px 0; font-size: 13px; }
-    .dev-inner { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .dev-input { padding: 6px 10px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 12px; }
-    .dev-btn { padding: 6px 12px; border-radius: 6px; border: none; background: #3b82f6; color: #fff; font-weight: 700; cursor: pointer; font-size: 12px; }
-    .dev-btn.green { background: #10b981; }
-    header { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 18px 0; margin-bottom: 24px; }
-    .header-inner { display: flex; justify-content: space-between; align-items: center; }
-    .logo { font-size: 24px; font-weight: 800; color: #0f172a; }
-    .logo span { color: #2563eb; }
-    .steps { font-size: 13px; color: #94a3b8; font-weight: 600; }
-    .steps strong { color: #2563eb; font-weight: 800; }
-    .cart-layout { display: grid; grid-template-columns: 1.85fr 1fr; gap: 24px; align-items: start; }
-    .control-bar { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 20px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
-    .check-all-label { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; cursor: pointer; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Malgun Gothic", sans-serif; background: white; color: #222; padding-bottom: 60px; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+    /* ===== 헤더: my-books.html과 같은 모양 ===== */
+    .top { display: flex; align-items: center; gap: 28px; padding: 20px; }
+    .logo { font-size: 26px; font-weight: bold; color: #1E2A4A; white-space: nowrap; text-decoration: none; }
+    .logo span { color: #0F8B8D; }
+    .search {
+      flex: 1; max-width: 520px; display: flex; align-items: center;
+      border: 2px solid #0F8B8D; border-radius: 30px; padding: 4px 6px 4px 20px;
+    }
+    .search input { flex: 1; border: none; outline: none; font-size: 15px; padding: 8px 0; }
+    .search button { border: none; background: #0F8B8D; color: white; border-radius: 20px; padding: 8px 18px; font-size: 14px; cursor: pointer; }
+    .menu { margin-left: auto; white-space: nowrap; font-size: 13px; }
+    .menu a { color: #555; text-decoration: none; margin-left: 12px; }
+
+    .nav { border-bottom: 1px solid #E5E7EB; }
+    .nav .wrap { display: flex; align-items: stretch; }
+    .nav-title {
+      width: 200px; background: #0F8B8D; color: white; font-weight: bold; text-decoration: none;
+      padding: 14px 20px; font-size: 16px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 24px; padding-left: 24px; font-size: 15px; }
+    .nav-links a { color: #222; text-decoration: none; }
+    .nav-links a:hover, .nav-links a.on { color: #0F8B8D; font-weight: bold; }
+
+    /* ===== 페이지 제목 + 단계 ===== */
+    .page-head { display: flex; justify-content: space-between; align-items: flex-end; padding: 36px 20px 20px; }
+    .page-head h2 { font-size: 26px; font-weight: normal; }
+    .steps { font-size: 13px; color: #aaa; }
+    .steps strong { color: #0F8B8D; }
+
+    .cart-layout { display: grid; grid-template-columns: 1.85fr 1fr; gap: 28px; align-items: start; }
+
+    /* ===== 전체선택 / 삭제 ===== */
+    .control-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 4px; border-top: 2px solid #222; border-bottom: 1px solid #E5E7EB;
+    }
+    .check-all-label { display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 14px; cursor: pointer; }
     .action-btns { display: flex; gap: 8px; }
-    .btn-sm { padding: 6px 12px; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; font-size: 12px; font-weight: 600; color: #475569; cursor: pointer; }
-    .shipping-banner { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; padding: 12px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 14px; display: flex; justify-content: space-between; }
-    .item-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 12px; display: flex; gap: 16px; align-items: flex-start; position: relative; }
-    .item-card.sold-out { opacity: 0.65; background: #f8fafc; }
-    .item-chk { margin-top: 6px; width: 18px; height: 18px; accent-color: #2563eb; cursor: pointer; }
-    .book-thumb { width: 82px; height: 110px; background: #1e3a8a; color: #fff; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; text-align: center; flex-shrink: 0; font-weight: 700; overflow: hidden; border: 1px solid #e2e8f0; }
-    .book-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .btn-sm {
+      padding: 6px 14px; border: 1px solid #D1D5DB; background: white; border-radius: 20px;
+      font-size: 12px; color: #555; cursor: pointer;
+    }
+    .btn-sm:hover { border-color: #0F8B8D; color: #0F8B8D; }
+
+    .shipping-banner {
+      background: #E6F4F4; color: #0F8B8D; padding: 12px 18px; border-radius: 12px;
+      font-size: 13px; font-weight: bold; margin: 16px 0; display: flex; justify-content: space-between;
+    }
+
+    /* ===== 상품 한 줄 ===== */
+    .item-card {
+      padding: 22px 4px; border-bottom: 1px solid #E5E7EB;
+      display: flex; gap: 18px; align-items: flex-start; position: relative;
+    }
+    .item-card.sold-out { opacity: 0.55; }
+    .item-chk { margin-top: 6px; width: 18px; height: 18px; accent-color: #0F8B8D; cursor: pointer; }
+    .book-thumb {
+      width: 96px; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; flex-shrink: 0;
+      border: 1px solid #EEF0F3; cursor: pointer;
+    }
+    .book-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .item-body { flex: 1; }
-    .badge-delivery { display: inline-block; font-size: 11px; font-weight: 700; color: #059669; background: #ecfdf5; padding: 2px 7px; border-radius: 4px; margin-bottom: 6px; }
-    .badge-soldout { display: inline-block; font-size: 11px; font-weight: 700; color: #dc2626; background: #fef2f2; padding: 2px 7px; border-radius: 4px; margin-bottom: 6px; }
-    .item-title { font-size: 16px; font-weight: 700; color: #0f172a; margin-bottom: 6px; }
-    .item-price { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 12px; }
+    .badge-delivery, .badge-soldout {
+      display: inline-block; font-size: 11px; font-weight: bold; padding: 3px 8px; border-radius: 12px; margin-bottom: 6px;
+    }
+    .badge-delivery { color: #0F8B8D; background: #E6F4F4; }
+    .badge-soldout { color: #D14343; background: #FDECEC; }
+    .item-title { font-size: 15px; margin-bottom: 6px; cursor: pointer; }
+    .item-title:hover { text-decoration: underline; }
+    .item-price { font-size: 14px; color: #888; margin-bottom: 14px; }
     .qty-row { display: flex; justify-content: space-between; align-items: center; }
-    .qty-box { display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; background: #fff; }
-    .qty-box button { width: 30px; height: 30px; border: none; background: #f8fafc; font-weight: 700; cursor: pointer; }
-    .qty-box span { padding: 0 14px; font-size: 14px; font-weight: 700; }
-    .item-subtotal { font-size: 16px; font-weight: 800; color: #1e293b; }
-    .btn-del-one { position: absolute; top: 16px; right: 16px; border: none; background: none; color: #94a3b8; font-size: 13px; cursor: pointer; }
-    .summary-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; position: sticky; top: 20px; }
-    .summary-title { font-size: 18px; font-weight: 800; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #f1f5f9; }
-    .summary-row { display: flex; justify-content: space-between; font-size: 14px; color: #475569; margin-bottom: 12px; }
-    .summary-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 16px; border-top: 1px solid #e2e8f0; margin-top: 16px; }
-    .summary-total span { font-size: 15px; font-weight: 700; }
-    .summary-total strong { font-size: 24px; font-weight: 800; color: #2563eb; }
-    .btn-checkout { width: 100%; background: #2563eb; color: #fff; border: none; border-radius: 8px; padding: 16px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 20px; }
-    .empty-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 60px 20px; text-align: center; color: #64748b; font-size: 15px; }
+    .qty-box { display: inline-flex; align-items: center; border: 1px solid #D1D5DB; border-radius: 20px; overflow: hidden; }
+    .qty-box button { width: 32px; height: 32px; border: none; background: white; font-size: 16px; cursor: pointer; color: #555; }
+    .qty-box button:hover { background: #F3F5F8; }
+    .qty-box span { padding: 0 12px; font-size: 14px; font-weight: bold; }
+    .item-subtotal { font-size: 20px; font-weight: bold; color: #D14343; }
+    .btn-del-one { position: absolute; top: 20px; right: 4px; border: none; background: none; color: #aaa; font-size: 15px; cursor: pointer; }
+    .btn-del-one:hover { color: #D14343; }
+
+    /* ===== 오른쪽 결제 요약 ===== */
+    .summary-card { background: #F7F8FA; border-radius: 16px; padding: 26px; position: sticky; top: 20px; }
+    .summary-title { font-size: 18px; font-weight: bold; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #E5E7EB; }
+    .summary-row { display: flex; justify-content: space-between; font-size: 14px; color: #555; margin-bottom: 12px; }
+    .summary-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 16px; border-top: 1px solid #E5E7EB; margin-top: 16px; }
+    .summary-total span { font-size: 15px; font-weight: bold; }
+    .summary-total strong { font-size: 26px; font-weight: bold; color: #D14343; }
+    .btn-checkout {
+      width: 100%; background: #0F8B8D; color: white; border: none; border-radius: 30px;
+      padding: 16px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 20px;
+    }
+    .btn-checkout:hover { background: #0C7476; }
+
+    /* ===== 빈 장바구니 ===== */
+    .empty-box { text-align: center; padding: 70px 20px; background: #F7F8FA; border-radius: 16px; margin-top: 16px; color: #6B7280; }
+    .empty-box .icon { font-size: 40px; }
+    .empty-box .big { font-size: 18px; color: #1E2A4A; font-weight: bold; margin: 10px 0 4px; }
+    .empty-box a {
+      display: inline-block; margin-top: 18px; padding: 10px 24px; border-radius: 20px;
+      background: #0F8B8D; color: white; text-decoration: none; font-size: 14px;
+    }
+
+    /* ===== 개발용 도구 (접어두기) ===== */
+    .dev-bar { margin-top: 40px; font-size: 12px; color: #888; }
+    .dev-bar summary { cursor: pointer; }
+    .dev-inner { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+    .dev-input { padding: 6px 10px; border-radius: 6px; border: 1px solid #D1D5DB; font-size: 12px; }
+    .dev-btn { padding: 6px 12px; border-radius: 6px; border: none; background: #1E2A4A; color: white; cursor: pointer; font-size: 12px; }
+    .dev-btn.green { background: #0F8B8D; }
   </style>
 </head>
 <body>
-  <div class="dev-bar">
-    <div class="container dev-inner">
-      <span>🔑 JWT 토큰:</span>
-      <input type="text" id="jwtTokenInput" class="dev-input" style="width:280px;" placeholder="로그인 후 발급받은 Bearer 토큰 붙여넣기" />
-      <button type="button" class="dev-btn" onclick="saveTokenAndLoad()">토큰 적용 및 조회</button>
-      <span style="margin-left:10px;">📚 테스트 담기:</span>
-      <input type="number" id="testBookId" class="dev-input" style="width:75px;" value="2" min="1" />
-      <button type="button" class="dev-btn green" onclick="testAddBook()">+ 1권 담기</button>
-    </div>
-  </div>
   <header>
-    <div class="container header-inner">
-      <div class="logo">STACK<span>TION</span> 장바구니</div>
-      <div class="steps">01 교재선택 &gt; <strong>02 장바구니</strong> &gt; 03 주문/결제 &gt; 04 주문완료</div>
+    <div class="wrap top">
+      <a class="logo" href="/my-books.html">STACKTION <span>BOOKS</span></a>
+      <form class="search" action="/my-books.html" method="get">
+        <input name="keyword" type="text" placeholder="어떤 교재를 찾으세요?">
+        <button type="submit">검색</button>
+      </form>
+      <div class="menu">
+        <a href="/my-books.html">교재 목록</a>
+        <a href="/cart.html">장바구니</a>
+      </div>
     </div>
+    <nav class="nav">
+      <div class="wrap">
+        <a class="nav-title" href="/my-books.html">☰ 과정별 교재</a>
+        <div class="nav-links">
+          <a href="/my-books.html">전체 교재</a>
+          <a class="on" href="/cart.html">장바구니</a>
+        </div>
+      </div>
+    </nav>
   </header>
-  <main class="container cart-layout">
+
+  <div class="wrap page-head">
+    <h2>장바구니</h2>
+    <div class="steps">01 교재선택 &gt; <strong>02 장바구니</strong> &gt; 03 주문/결제 &gt; 04 주문완료</div>
+  </div>
+
+  <main class="wrap cart-layout">
     <div>
       <div class="control-bar">
         <label class="check-all-label">
@@ -84,6 +164,19 @@
         <span id="shippingDiffText">무료배송 적용됨</span>
       </div>
       <div id="cartListContainer"></div>
+
+      <!-- 개발용: 토큰 직접 넣기 / 테스트 담기 (평소엔 접혀 있음) -->
+      <details class="dev-bar">
+        <summary>🔧 개발용 도구</summary>
+        <div class="dev-inner">
+          <span>🔑 JWT 토큰:</span>
+          <input type="text" id="jwtTokenInput" class="dev-input" style="width:280px;" placeholder="로그인 후 발급받은 Bearer 토큰 붙여넣기" />
+          <button type="button" class="dev-btn" onclick="saveTokenAndLoad()">토큰 적용 및 조회</button>
+          <span style="margin-left:10px;">📚 테스트 담기:</span>
+          <input type="number" id="testBookId" class="dev-input" style="width:75px;" value="2" min="1" />
+          <button type="button" class="dev-btn green" onclick="testAddBook()">+ 1권 담기</button>
+        </div>
+      </details>
     </div>
     <aside class="summary-card">
       <div class="summary-title">주문 예상 금액</div>
@@ -94,6 +187,7 @@
     </aside>
   </main>
   <script>
+    var DEFAULT_COVERS = ['/images/image_stacktion1.jpg', '/images/image_stacktion2.jpg', '/images/image_stacktion3.jpg'];
     var cartItems = [];
     var selectedIds = {};
 
@@ -211,7 +305,10 @@
     function renderCart() {
       var box = document.getElementById('cartListContainer');
       if (cartItems.length === 0) {
-        box.innerHTML = '<div class="empty-box">장바구니에 담긴 교재가 없습니다.</div>';
+        box.innerHTML = '<div class="empty-box"><div class="icon">🛒</div>'
+          + '<div class="big">장바구니에 담긴 교재가 없습니다</div>'
+          + '<div>마음에 드는 교재를 담아 보세요!</div>'
+          + '<a href="/my-books.html">교재 보러 가기</a></div>';
         renderSummary();
         return;
       }
@@ -223,13 +320,15 @@
         var title = it.title || it.bookTitle || '교재';
         var price = it.price || 0;
         var qty = it.quantity || 1;
-        var img = it.imageUrl ? '<img src="' + it.imageUrl + '" alt="' + title + '" />' : title;
+        var cover = it.imageUrl || DEFAULT_COVERS[it.bookId % 3];
+        var img = '<img src="' + cover + '" alt="' + title + '" />';
+        var goDetail = 'location.href=\'/book-detail.html?bookId=' + it.bookId + '\'';
         html += '<div class="item-card ' + (soldOut ? 'sold-out' : '') + '">'
           + '<input type="checkbox" class="item-chk" ' + (selectedIds[it.cartItemId] ? 'checked' : '') + ' onchange="toggleItem(' + it.cartItemId + ', this.checked)" />'
-          + '<div class="book-thumb">' + img + '</div>'
+          + '<div class="book-thumb" onclick="' + goDetail + '">' + img + '</div>'
           + '<div class="item-body">'
           + (soldOut ? '<span class="badge-soldout">' + (it.statusMessage || '구매 불가') + '</span>' : '<span class="badge-delivery">오늘출발 · 무료배송 대상</span>')
-          + '<div class="item-title">' + title + '</div>'
+          + '<div class="item-title" onclick="' + goDetail + '">' + title + '</div>'
           + '<div class="item-price">' + price.toLocaleString() + '원</div>'
           + '<div class="qty-row"><div class="qty-box">'
           + '<button type="button" onclick="updateQty(' + it.cartItemId + ',' + (qty - 1) + ')">-</button>'
