@@ -53,8 +53,8 @@ public class Review extends BaseTimeEntity {
     )
     private Member member;
 
-    // 주문 상품별 리뷰 1개
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    // 주문 상품별 리뷰 1개: 명시적 UNIQUE 제약조건으로 보장
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(
             name = "order_item_id",
             nullable = false,
