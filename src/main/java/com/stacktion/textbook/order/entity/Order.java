@@ -41,6 +41,10 @@ public class Order extends BaseTimeEntity {
     @Column(name = "total_price", nullable = false)
     private int totalPrice;
 
+    // 주문 취소 사유 (취소할 때만 채워짐, 예: "단순 변심", "기타: 다른 교재로 바꿀게요")
+    @Column(name = "cancel_reason", length = 200)
+    private String cancelReason;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> orderItems = new ArrayList<>();
 
@@ -77,9 +81,18 @@ public class Order extends BaseTimeEntity {
      * → 어디서 부르든 두 번 취소(재고 두 번 복구)를 막아요.
      */
     public void markCancelled() {
+        markCancelled(null);
+    }
+
+    /**
+     * 주문 취소로 바꾸면서 취소 사유도 남기기
+     * 사유가 비어 있으면 null 로 둬요.
+     */
+    public void markCancelled(String reason) {
         if (this.status == OrderStatus.CANCELLED) {
             throw new CustomException(ErrorCode.INVALID_ORDER_STATUS);
         }
         this.status = OrderStatus.CANCELLED;
+        this.cancelReason = (reason == null || reason.isBlank()) ? null : reason.trim();
     }
 }

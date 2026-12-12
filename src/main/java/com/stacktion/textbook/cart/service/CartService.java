@@ -2,6 +2,7 @@ package com.stacktion.textbook.cart.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -284,6 +285,49 @@ public class CartService {
     //    - 판매 중이 아니면 409 (BOOK_NOT_ON_SALE)
     //    - 재고보다 많이 담으려 하면 409 (OUT_OF_STOCK)
     // =====================================================================
+    // =====================================================================
+    // 7. [결제 취소 연동] 결제완료 주문을 취소하면 교재를 장바구니에 다시 담기
+    //    - 주문 취소(OrderPaymentService.cancelOrder)가 부른다
+    //    - 이미 장바구니에 있는 교재면 수량을 더한다 (재고보다 많아지면 재고만큼만)
+    //    - 판매중이 아니거나 재고가 0인 교재는 건너뛴다
+    //      → 담기에 실패해도 주문 취소(재고 복구)는 그대로 성공해야 하므로 에러를 내지 않는다
+    // =====================================================================
+    @Transactional
+    public void restoreCartItemsAfterCancel(Long memberId, Map<Long, Integer> bookQuantities) {
+        // (1) 다시 담을 교재가 없으면 할 일 없음
+        if (bookQuantities == null || bookQuantities.isEmpty()) {
+            return;
+        }
+
+        // (2) 회원 찾기 (없으면 에러)
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
+
+        // (3) 내 장바구니 찾기. 없으면 새로 만든다
+        Cart cart = cartRepository.findByMemberId(member.getId()).orElse(null);
+        if (cart == null) {
+            cart = cartRepository.save(Cart.createCart(member));
+        }
+
+        // (4) 교재마다 다시 담기
+        for (Map.Entry<Long, Integer> entry : bookQuantities.entrySet()) {
+            Book book = bookRepository.findById(entry.getKey()).orElse(null);
+            if (book == null || book.getStatus() != Book.Status.ON_SALE || book.getStockQuantity() < 1) {
+                continue;   // 담을 수 없는 교재는 건너뛰기
+            }
+
+            CartItem cartItem = cartItemRepository.findByCartIdAndBookId(cart.getId(), book.getId())
+                    .orElse(null);
+            if (cartItem != null) {
+                int newQuantity = Math.min(cartItem.getQuantity() + entry.getValue(), book.getStockQuantity());
+                cartItem.updateQuantity(newQuantity);
+            } else {
+                int quantity = Math.min(entry.getValue(), book.getStockQuantity());
+                cartItemRepository.save(CartItem.createCartItem(cart, book, quantity));
+            }
+        }
+    }
+
     private void checkBookCanBuy(Book book, int quantity) {
         if (book.getStatus() != Book.Status.ON_SALE) {
             throw new CustomException(ErrorCode.BOOK_NOT_ON_SALE);
