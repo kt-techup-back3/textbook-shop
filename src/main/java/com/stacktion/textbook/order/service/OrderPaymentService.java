@@ -12,7 +12,9 @@ import com.stacktion.textbook.order.repository.BookLockRepository;
 import com.stacktion.textbook.order.repository.OrderLockRepository;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,10 +80,18 @@ public class OrderPaymentService {
     // 2. 주문 취소
     //    - 결제대기 / 결제완료 주문 모두 취소할 수 있다 (결제완료면 모의 환불로 본다)
     //    - 이미 취소된 주문은 다시 취소할 수 없다 (재고가 두 번 늘어나는 것 방지)
-    //    - 뺐던 재고를 되돌린다 (장바구니에는 다시 넣지 않는다)
+    //    - 뺐던 재고를 되돌린다
+    //    - 결제완료 주문을 취소하면 교재를 장바구니에 다시 담는다
+    //      (결제대기 주문은 결제 전이라 장바구니에서 지워진 적이 없으므로 다시 담지 않는다)
+    //    - 취소 사유를 남긴다 (없으면 null)
     // =====================================================================
     @Transactional
     public OrderResponse cancelOrder(Long memberId, Long orderId) {
+        return cancelOrder(memberId, orderId, null);
+    }
+
+    @Transactional
+    public OrderResponse cancelOrder(Long memberId, Long orderId, String reason) {
         // (1) 내 주문인지 확인
         Order order = findMyOrder(memberId, orderId);
 
@@ -103,8 +113,20 @@ public class OrderPaymentService {
             book.changeStock(book.getStockQuantity() + orderItem.getQuantity());
         }
 
-        // (5) 취소 상태로 바꾸기
-        order.markCancelled();
+        // (5) 결제완료 주문이었는지 기억해 두기 (상태를 바꾸기 전에)
+        boolean wasPaid = order.getStatus() == OrderStatus.PAID;
+
+        // (6) 취소 상태로 바꾸고 사유 남기기
+        order.markCancelled(reason);
+
+        // (7) 결제완료 주문이었으면 교재를 장바구니에 다시 담기
+        if (wasPaid) {
+            Map<Long, Integer> bookQuantities = new LinkedHashMap<>();
+            for (OrderItem orderItem : orderItems) {
+                bookQuantities.merge(orderItem.getBook().getId(), orderItem.getQuantity(), Integer::sum);
+            }
+            cartService.restoreCartItemsAfterCancel(memberId, bookQuantities);
+        }
 
         return OrderResponse.from(order);
     }
