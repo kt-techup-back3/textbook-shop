@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>주문 완료 | STACKTION BOOKS</title>
+  <style>
+    body { margin: 0; font-family: "Malgun Gothic", sans-serif; background: white; color: #222; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+    /* ===== 헤더: my-books.html과 같은 모양 ===== */
+    .top { display: flex; align-items: center; gap: 28px; padding: 20px; }
+    .logo { font-size: 26px; font-weight: bold; color: #1E2A4A; white-space: nowrap; text-decoration: none; }
+    .logo span { color: #0F8B8D; }
+    .search {
+      flex: 1; max-width: 520px; display: flex; align-items: center;
+      border: 2px solid #0F8B8D; border-radius: 30px; padding: 4px 6px 4px 20px;
+    }
+    .search input { flex: 1; border: none; outline: none; font-size: 15px; padding: 8px 0; }
+    .search button { border: none; background: #0F8B8D; color: white; border-radius: 20px; padding: 8px 18px; font-size: 14px; cursor: pointer; }
+    .menu { margin-left: auto; white-space: nowrap; font-size: 13px; }
+    .menu a { color: #555; text-decoration: none; margin-left: 12px; }
+    .nav { border-bottom: 1px solid #E5E7EB; }
+    .nav .wrap { display: flex; align-items: stretch; }
+    .nav-title {
+      width: 200px; background: #0F8B8D; color: white; font-weight: bold; text-decoration: none;
+      padding: 14px 20px; box-sizing: border-box; font-size: 16px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 24px; padding-left: 24px; font-size: 15px; }
+    .nav-links a { color: #222; text-decoration: none; }
+    .nav-links a:hover { color: #0F8B8D; }
+
+    /* ===== 단계 표시 ===== */
+    .page-head { display: flex; justify-content: flex-end; padding: 36px 20px 0; }
+    .steps { font-size: 13px; color: #aaa; }
+    .steps strong { color: #0F8B8D; }
+
+    /* ===== 완료 박스 ===== */
+    main.wrap { max-width: 720px; padding: 30px 20px 60px; }
+    .done { text-align: center; padding: 20px 0 30px; }
+    .done .icon { font-size: 56px; }
+    .done h1 { font-size: 28px; font-weight: normal; color: #1E2A4A; margin: 12px 0 8px; }
+    .done p { color: #6B7280; margin: 0; }
+
+    .box { background: #F7F8FA; border-radius: 16px; padding: 26px; }
+    .row { display: flex; justify-content: space-between; font-size: 14px; color: #555; margin-bottom: 12px; }
+    .row strong { color: #222; }
+    .status { color: #0F8B8D; }
+
+    .items { border-top: 1px solid #E5E7EB; margin-top: 8px; padding-top: 14px; }
+    .item { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; }
+    .item .name { flex: 1; padding-right: 16px; }
+    .item .qty { color: #888; width: 60px; text-align: right; }
+    .item .sum { width: 110px; text-align: right; }
+
+    .total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid #E5E7EB; margin-top: 14px; padding-top: 16px; }
+    .total span { font-weight: bold; }
+    .total strong { font-size: 26px; color: #D14343; }
+
+    .buttons { display: flex; gap: 10px; margin-top: 24px; }
+    .buttons a {
+      flex: 1; text-align: center; padding: 16px; font-size: 16px; font-weight: bold;
+      border-radius: 30px; text-decoration: none;
+    }
+    .btn-shop { background: white; color: #0F8B8D; border: 2px solid #0F8B8D; }
+    .btn-orders { background: #0F8B8D; color: white; border: 2px solid #0F8B8D; }
+
+    .error { text-align: center; padding: 70px 0; background: #F7F8FA; border-radius: 16px; color: #6B7280; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="wrap top">
+      <a class="logo" href="/my-books.html">STACKTION <span>BOOKS</span></a>
+      <form class="search" action="/my-books.html" method="get">
+        <input name="keyword" type="text" placeholder="어떤 교재를 찾으세요?">
+        <button type="submit">검색</button>
+      </form>
+      <div class="menu">
+        <a href="/my-books.html">교재 목록</a>
+        <a href="/cart.html">장바구니</a>
+        <a href="/my-orders.html">주문 내역</a>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="wrap">
+        <a class="nav-title" href="/my-books.html">☰ 과정별 교재</a>
+        <div class="nav-links">
+          <a href="/my-books.html">전체 교재</a>
+          <a href="/cart.html">장바구니</a>
+          <a href="/my-orders.html">주문 내역</a>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <div class="wrap page-head">
+    <div class="steps">01 교재선택 &gt; 02 장바구니 &gt; 03 주문/결제 &gt; <strong>04 주문완료</strong></div>
+  </div>
+
+  <main class="wrap" id="content">불러오는 중...</main>
+
+  <script>
+    const TOKEN_KEY = 'stacktion_jwt';
+    const STATUS_TEXT = { PENDING_PAYMENT: '결제대기', PAID: '결제완료', CANCELLED: '취소' };
+
+    function won(n) {
+      return Number(n).toLocaleString('ko-KR') + '원';
+    }
+
+    function showError(message, linkText, linkHref) {
+      const main = document.getElementById('content');
+      main.innerHTML = '<div class="error"><p></p><div class="buttons"><a class="btn-shop"></a></div></div>';
+      main.querySelector('p').textContent = message;
+      const link = main.querySelector('a');
+      link.textContent = linkText;
+      link.href = linkHref;
+    }
+
+    async function loadOrder() {
+      const orderId = new URLSearchParams(location.search).get('orderId');
+      const token = localStorage.getItem(TOKEN_KEY);
+
+      if (!orderId) {
+        showError('주문번호가 없어요.', '교재 보러 가기', '/my-books.html');
+        return;
+      }
+      if (!token) {
+        showError('로그인이 필요해요.', '로그인하러 가기', '/my-books.html');
+        return;
+      }
+
+      const response = await fetch('/api/orders/' + encodeURIComponent(orderId), {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (response.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        showError('로그인이 만료됐어요. 다시 로그인해 주세요.', '로그인하러 가기', '/my-books.html');
+        return;
+      }
+
+      const body = await response.json();
+      if (!body.success) {
+        showError(body.message || '주문을 불러오지 못했어요.', '주문 내역 보기', '/my-orders.html');
+        return;
+      }
+      render(body.data);
+    }
+
+    function render(order) {
+      const main = document.getElementById('content');
+      main.innerHTML =
+        '<div class="done">' +
+        '  <div class="icon">🎉</div>' +
+        '  <h1>주문이 완료되었습니다</h1>' +
+        '  <p>교재는 강의 시작 전에 받아보실 수 있어요.</p>' +
+        '</div>' +
+        '<div class="box">' +
+        '  <div class="row"><span>주문번호</span><strong id="o-id"></strong></div>' +
+        '  <div class="row"><span>주문 상태</span><strong class="status" id="o-status"></strong></div>' +
+        '  <div class="row"><span>주문 일시</span><strong id="o-date"></strong></div>' +
+        '  <div class="items" id="o-items"></div>' +
+        '  <div class="total"><span>결제 금액</span><strong id="o-total"></strong></div>' +
+        '</div>' +
+        '<div class="buttons">' +
+        '  <a class="btn-shop" href="/my-books.html">계속 쇼핑하기</a>' +
+        '  <a class="btn-orders" href="/my-orders.html">주문 내역 보기</a>' +
+        '</div>';
+
+      document.getElementById('o-id').textContent = order.orderId;
+      document.getElementById('o-status').textContent = STATUS_TEXT[order.status] || order.status;
+      document.getElementById('o-date').textContent = order.createdAt ? order.createdAt.replace('T', ' ').substring(0, 16) : '-';
+      document.getElementById('o-total').textContent = won(order.totalPrice);
+
+      const list = document.getElementById('o-items');
+      (order.items || []).forEach(function (item) {
+        const row = document.createElement('div');
+        row.className = 'item';
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = item.title;
+        const qty = document.createElement('span');
+        qty.className = 'qty';
+        qty.textContent = item.quantity + '권';
+        const sum = document.createElement('span');
+        sum.className = 'sum';
+        sum.textContent = won(item.orderPrice * item.quantity);
+        row.appendChild(name);
+        row.appendChild(qty);
+        row.appendChild(sum);
+        list.appendChild(row);
+      });
+    }
+
+    loadOrder();
+  </script>
+</body>
+</html>

@@ -99,6 +99,7 @@
       padding: 16px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 20px;
     }
     .btn-checkout:hover { background: #0C7476; }
+    .btn-checkout:disabled { background: #9CA3AF; cursor: default; }
 
     /* ===== 빈 장바구니 ===== */
     .empty-box { text-align: center; padding: 70px 20px; background: #F7F8FA; border-radius: 16px; margin-top: 16px; color: #6B7280; }
@@ -129,6 +130,7 @@
       <div class="menu">
         <a href="/my-books.html">교재 목록</a>
         <a href="/cart.html">장바구니</a>
+        <a href="/my-orders.html">주문 내역</a>
       </div>
     </div>
     <nav class="nav">
@@ -137,6 +139,7 @@
         <div class="nav-links">
           <a href="/my-books.html">전체 교재</a>
           <a class="on" href="/cart.html">장바구니</a>
+          <a href="/my-orders.html">주문 내역</a>
         </div>
       </div>
     </nav>
@@ -160,13 +163,13 @@
         </div>
       </div>
       <div class="shipping-banner">
-        <span>🚚 20,000원 이상 구매 시 무료배송</span>
-        <span id="shippingDiffText">무료배송 적용됨</span>
+        <span>🚚 모든 교재 배송비 무료</span>
+        <span id="shippingDiffText"></span>
       </div>
       <div id="cartListContainer"></div>
 
-      <!-- 개발용: 토큰 직접 넣기 / 테스트 담기 (평소엔 접혀 있음) -->
-      <details class="dev-bar">
+      <!-- 개발용: 토큰 직접 넣기 / 테스트 담기 (주소 뒤에 ?dev 를 붙였을 때만 보임) -->
+      <details class="dev-bar" id="devBar" hidden>
         <summary>🔧 개발용 도구</summary>
         <div class="dev-inner">
           <span>🔑 JWT 토큰:</span>
@@ -181,7 +184,7 @@
     <aside class="summary-card">
       <div class="summary-title">주문 예상 금액</div>
       <div class="summary-row"><span>총 상품 가격</span><strong id="summaryProductPrice">0원</strong></div>
-      <div class="summary-row"><span>총 배송비</span><strong id="summaryShippingPrice">+0원</strong></div>
+      <div class="summary-row"><span>배송비</span><strong id="summaryShippingPrice">무료</strong></div>
       <div class="summary-total"><span>총 주문 예상 금액</span><strong id="summaryFinalPrice">0원</strong></div>
       <button type="button" class="btn-checkout" id="checkoutBtn" onclick="checkoutSelected()">총 0개 상품 구매하기</button>
     </aside>
@@ -191,43 +194,71 @@
     var cartItems = [];
     var selectedIds = {};
 
+    var TOKEN_KEY = 'stacktion_jwt';
+
     window.onload = function () {
-      var saved = localStorage.getItem('stacktion_jwt');
+      if (new URLSearchParams(location.search).has('dev')) {
+        document.getElementById('devBar').hidden = false;
+      }
+      var saved = localStorage.getItem(TOKEN_KEY);
       if (saved) {
         document.getElementById('jwtTokenInput').value = saved;
         loadCart();
       } else {
-        renderCart();
+        showLoginNeeded();
       }
     };
 
     function getHeaders() {
-      var token = document.getElementById('jwtTokenInput').value.trim();
+      var token = (localStorage.getItem(TOKEN_KEY) || '').trim();
       token = token.replace(/^Bearer\s+/i, '').replace(/^"|"$/g, '');
       return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+    }
+
+    // 로그인 안 했을 때 장바구니 자리에 안내
+    function showLoginNeeded() {
+      cartItems = [];
+      selectedIds = {};
+      renderSummary();
+      document.getElementById('cartListContainer').innerHTML =
+        '<div class="empty-box"><div class="icon">🔒</div>'
+        + '<div class="big">로그인이 필요해요</div>'
+        + '<div>교재 목록 화면 오른쪽 위에서 로그인해 주세요.</div>'
+        + '<a href="/my-books.html">로그인하러 가기</a></div>';
+    }
+
+    // 모든 API 응답을 여기로: 401 이면 토큰 지우고 로그인 안내, 아니면 JSON
+    function handle(res) {
+      if (res.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        showLoginNeeded();
+        throw new Error('UNAUTHORIZED');
+      }
+      return res.json();
     }
 
     function saveTokenAndLoad() {
       var token = document.getElementById('jwtTokenInput').value.trim();
       if (!token) { alert('JWT 토큰을 먼저 입력해 주세요.'); return; }
-      localStorage.setItem('stacktion_jwt', token);
+      localStorage.setItem(TOKEN_KEY, token);
       loadCart();
     }
 
     function loadCart() {
       fetch('/api/cart-items', { headers: getHeaders() })
-        .then(function (res) { return res.json(); })
+        .then(handle)
         .then(function (json) {
           if (!json.success) { alert(json.message || '장바구니 조회 실패'); return; }
           cartItems = (json.data && json.data.items) ? json.data.items : [];
           selectedIds = {};
           for (var i = 0; i < cartItems.length; i++) {
-            if (cartItems[i].status === 'ON_SALE' || !cartItems[i].status) {
+            if (cartItems[i].available !== false) {   // 구매 가능한 교재만 처음부터 선택
               selectedIds[cartItems[i].cartItemId] = true;
             }
           }
           renderCart();
-        });
+        })
+        .catch(function () {});
     }
 
     function testAddBook() {
@@ -236,10 +267,10 @@
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({ bookId: bookId, quantity: 1 })
-      }).then(function (res) { return res.json(); }).then(function (json) {
+      }).then(handle).then(function (json) {
         if (!json.success) { alert(json.message || '담기 실패'); return; }
         loadCart();
-      });
+      }).catch(function () {});
     }
 
     function updateQty(id, qty) {
@@ -248,10 +279,10 @@
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify({ quantity: qty })
-      }).then(function (res) { return res.json(); }).then(function (json) {
+      }).then(handle).then(function (json) {
         if (!json.success) { alert(json.message || '수량 변경 실패'); return; }
         loadCart();
-      });
+      }).catch(function () {});
     }
 
     function deleteOne(id) {
@@ -278,14 +309,52 @@
         .then(function () { loadCart(); });
     }
 
+    // 구매하기: ① 주문 생성(재고 차감) → ② 모의 결제 → ③ 주문완료 화면
+    //  - 결제에 성공하면 서버가 결제한 교재를 장바구니에서 자동으로 지운다
+    //  - 결제에 실패하면 주문을 취소해서 재고를 되돌린다
+    function postJson(url, data) {
+      return fetch(url, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: data ? JSON.stringify(data) : null
+      }).then(handle);
+    }
+
     function checkoutSelected() {
-      var ids = getSelectedList();
-      if (ids.length === 0) { alert('구매할 상품을 선택해 주세요.'); return; }
-      var q = ids.map(function (id) { return 'cartItemIds=' + id; }).join('&');
-      fetch('/api/cart-items/checkout?' + q, { method: 'POST', headers: getHeaders() })
-        .then(function (res) { return res.json(); })
-        .then(function (json) {
-          alert(json.success ? '주문/결제 검증이 완료되었습니다!' : (json.message || '검증 실패'));
+      var selected = cartItems.filter(function (it) { return selectedIds[it.cartItemId]; });
+      if (selected.length === 0) { alert('구매할 상품을 선택해 주세요.'); return; }
+
+      var unavailable = selected.filter(function (it) { return it.available === false; });
+      if (unavailable.length > 0) {
+        alert('구매할 수 없는 교재가 있어요. 선택을 풀거나 삭제해 주세요.\n- '
+          + unavailable.map(function (it) { return it.bookTitle; }).join('\n- '));
+        return;
+      }
+
+      var btn = document.getElementById('checkoutBtn');
+      btn.disabled = true;   // 두 번 눌러서 주문이 두 개 생기지 않게
+      var items = selected.map(function (it) { return { bookId: it.bookId, quantity: it.quantity }; });
+      var orderId;
+
+      postJson('/api/orders', { items: items })
+        .then(function (order) {
+          if (!order.success) throw new Error(order.message || '주문 생성 실패');
+          orderId = order.data.orderId;
+          return postJson('/api/orders/' + orderId + '/payment', { amount: order.data.totalPrice });
+        })
+        .then(function (payment) {
+          if (payment.success) {
+            location.href = '/order-complete.html?orderId=' + orderId;
+            return;
+          }
+          return postJson('/api/orders/' + orderId + '/cancel', { reason: '결제 실패' }).then(function () {
+            throw new Error((payment.message || '결제 실패') + '\n주문을 취소했어요.');
+          });
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          if (err.message !== 'UNAUTHORIZED') alert(err.message);
+          loadCart();
         });
     }
 
@@ -327,7 +396,7 @@
           + '<input type="checkbox" class="item-chk" ' + (selectedIds[it.cartItemId] ? 'checked' : '') + ' onchange="toggleItem(' + it.cartItemId + ', this.checked)" />'
           + '<div class="book-thumb" onclick="' + goDetail + '">' + img + '</div>'
           + '<div class="item-body">'
-          + (soldOut ? '<span class="badge-soldout">' + (it.statusMessage || '구매 불가') + '</span>' : '<span class="badge-delivery">오늘출발 · 무료배송 대상</span>')
+          + (soldOut ? '<span class="badge-soldout">' + (it.statusMessage || '구매 불가') + '</span>' : '')
           + '<div class="item-title" onclick="' + goDetail + '">' + title + '</div>'
           + '<div class="item-price">' + price.toLocaleString() + '원</div>'
           + '<div class="qty-row"><div class="qty-box">'
@@ -350,12 +419,10 @@
       for (var i = 0; i < cartItems.length; i++) {
         if (selectedIds[cartItems[i].cartItemId]) sum += (cartItems[i].price || 0) * (cartItems[i].quantity || 1);
       }
-      var ship = (sum === 0 || sum >= 20000) ? 0 : 3000;
       document.getElementById('summaryProductPrice').innerText = sum.toLocaleString() + '원';
-      document.getElementById('summaryShippingPrice').innerText = '+' + ship.toLocaleString() + '원';
-      document.getElementById('summaryFinalPrice').innerText = (sum + ship).toLocaleString() + '원';
+      document.getElementById('summaryFinalPrice').innerText = sum.toLocaleString() + '원';
       document.getElementById('checkoutBtn').innerText = '총 ' + cnt + '개 상품 구매하기';
-      document.getElementById('shippingDiffText').innerText = sum >= 20000 ? '무료배송 적용됨' : (sum === 0 ? '상품을 선택해 주세요' : (20000 - sum).toLocaleString() + '원 더 담으면 무료배송');
+      document.getElementById('shippingDiffText').innerText = sum === 0 ? '상품을 선택해 주세요' : '';
     }
   </script>
 </body>
