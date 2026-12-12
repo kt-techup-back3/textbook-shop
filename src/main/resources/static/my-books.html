@@ -4,51 +4,88 @@
   <meta charset="UTF-8">
   <title>STACKTION BOOKS</title>
   <style>
-    body { margin: 0; font-family: "Malgun Gothic", sans-serif; background: #F7F8FA; }
+    body { margin: 0; font-family: "Malgun Gothic", sans-serif; background: white; color: #222; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
 
-    header {
-      background: #1E2A4A; color: white; padding: 16px 20px;
-      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    /* ===== 1줄: 로고 · 둥근 검색창 · 메뉴 ===== */
+    .top { display: flex; align-items: center; gap: 28px; padding: 20px; }
+    .logo { font-size: 26px; font-weight: bold; color: #1E2A4A; white-space: nowrap; }
+    .logo span { color: #0F8B8D; }
+
+    .search {
+      flex: 1; max-width: 520px; display: flex; align-items: center;
+      border: 2px solid #0F8B8D; border-radius: 30px; padding: 4px 6px 4px 20px;
     }
-    .logo { font-size: 22px; font-weight: bold; white-space: nowrap; }
-    .logo span { color: #5FD3D4; }
-    .menu { white-space: nowrap; }
-    .menu button { background: none; border: none; color: white; font-size: 14px; cursor: pointer; }
-    .menu a { color: white; text-decoration: none; font-size: 14px; margin-left: 14px; }
+    .search input { flex: 1; border: none; outline: none; font-size: 15px; padding: 8px 0; }
+    .search button {
+      border: none; background: #0F8B8D; color: white; border-radius: 20px;
+      padding: 8px 18px; font-size: 14px; cursor: pointer;
+    }
 
-    .search { flex: 1; max-width: 480px; display: flex; }
-    .search input { flex: 1; padding: 9px 12px; border: none; border-radius: 6px 0 0 6px; font-size: 14px; }
-    .search button { padding: 9px 16px; border: none; border-radius: 0 6px 6px 0; background: #0F8B8D; color: white; cursor: pointer; }
+    .menu { margin-left: auto; white-space: nowrap; font-size: 13px; }
+    .menu button { background: none; border: none; color: #555; font-size: 13px; cursor: pointer; }
+    .menu a { color: #555; text-decoration: none; margin-left: 12px; }
 
-    main { max-width: 1080px; margin: 0 auto; padding: 24px 20px; }
-    h2 { color: #1E2A4A; }
+    /* ===== 2줄: 카테고리 제목 + 가로 메뉴 ===== */
+    .nav { border-bottom: 1px solid #E5E7EB; }
+    .nav .wrap { display: flex; align-items: stretch; }
+    .nav-title {
+      width: 200px; background: #0F8B8D; color: white; font-weight: bold;
+      padding: 14px 20px; box-sizing: border-box; font-size: 16px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 24px; padding-left: 24px; font-size: 15px; }
+    .nav-links a { color: #222; text-decoration: none; cursor: pointer; }
+    .nav-links a:hover { color: #0F8B8D; }
 
-    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    /* ===== 3줄: 왼쪽 과정 목록 + 오른쪽 배너 ===== */
+    .hero-row { display: flex; }
+    .tabs {
+      width: 200px; flex-shrink: 0; background: #0F8B8D;
+      display: flex; flex-direction: column; max-height: 340px; overflow-y: auto;
+    }
     .tab {
-      padding: 7px 14px; border: 1px solid #D1D5DB; border-radius: 20px;
-      background: white; color: #374151; cursor: pointer; font-size: 14px;
+      background: none; border: none; border-bottom: 1px solid rgba(255,255,255,0.15);
+      color: white; text-align: left; padding: 12px 20px; font-size: 14px; cursor: pointer;
     }
-    .tab.active { background: #1E2A4A; border-color: #1E2A4A; color: white; }
+    .tab:hover { background: rgba(255,255,255,0.12); }
+    .tab.active { background: #1E2A4A; font-weight: bold; }
 
-    .empty { color: #6B7280; padding: 40px 0; text-align: center; grid-column: 1 / -1; }
-
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
-
-    .card {
-      background: white; border: 1px solid #E5E7EB; border-radius: 10px; overflow: hidden;
-      display: flex; flex-direction: column;
+    .banner {
+      flex: 1; height: 340px; box-sizing: border-box; padding: 0 70px;
+      background: linear-gradient(120deg, #1E2A4A 0%, #2B4C7E 55%, #0F8B8D 100%);
+      color: white; display: flex; flex-direction: column; justify-content: center;
     }
-    .card img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; cursor: pointer; }  /* ✨ 7단계: 손가락 커서 */
+    .banner h1 { margin: 0 0 12px; font-size: 38px; font-weight: normal; line-height: 1.3; }
+    .banner p { margin: 0; color: #C9D6EA; font-size: 16px; }
 
-    .info {
-      padding: 12px 14px;
-      flex: 1;
-      display: flex; flex-direction: column;
+    /* ===== 교재 목록 ===== */
+    main.wrap { padding: 40px 20px 60px; }
+    h2 { font-size: 24px; font-weight: normal; margin: 0 0 24px; }
+
+    .empty {
+      grid-column: 1 / -1; text-align: center; padding: 70px 0;
+      background: #F7F8FA; border-radius: 16px; color: #6B7280;
     }
-    .title { font-weight: bold; font-size: 15px; cursor: pointer; }   /* ✨ 7단계: 손가락 커서 */
-    .title:hover { text-decoration: underline; }                      /* ✨ 7단계: 마우스 올리면 밑줄 */
-    .meta { color: #6B7280; font-size: 13px; margin: 4px 0; }
-    .price { font-weight: bold; font-size: 16px; color: #1E2A4A; margin-bottom: 12px; }
+    .empty .icon { font-size: 40px; }
+    .empty .big { font-size: 18px; color: #1E2A4A; font-weight: bold; margin: 10px 0 4px; }
+    .empty .small { font-size: 13px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 32px 24px; }
+
+    .card { display: flex; flex-direction: column; text-align: center; }
+    .card img {
+      width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; cursor: pointer;
+      border-radius: 16px; border: 1px solid #EEF0F3; box-sizing: border-box;
+    }
+
+    .info { padding: 12px 4px 0; flex: 1; display: flex; flex-direction: column; }
+    .title {
+      font-size: 14px; line-height: 1.4; cursor: pointer;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .title:hover { text-decoration: underline; }
+    .meta { color: #888; font-size: 12px; margin: 6px 0; }
+    .price { font-weight: bold; font-size: 20px; color: #D14343; margin-bottom: 12px; }
 
     .badge {
       display: inline-block; font-size: 11px; padding: 2px 6px; margin-right: 4px;
@@ -57,11 +94,12 @@
 
     .add-btn {
       width: 100%; margin-top: auto; padding: 9px;
-      border: 1px solid #0F8B8D; border-radius: 6px;
-      background: white; color: #0F8B8D; font-weight: bold; cursor: pointer;
+      border: 1px solid #D1D5DB; border-radius: 20px;
+      background: white; color: #333; cursor: pointer;
     }
-    .add-btn:hover { background: #0F8B8D; color: white; }
-    .add-btn:disabled { border-color: #E5E7EB; color: #9CA3AF; background: white; cursor: default; }
+    .add-btn:hover { border-color: #0F8B8D; color: #0F8B8D; }
+    .add-btn:disabled { color: #9CA3AF; cursor: default; }
+    .add-btn:disabled:hover { border-color: #D1D5DB; }
 
     .modal-bg {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5);
@@ -78,17 +116,29 @@
 <body>
 
   <header>
-    <div class="logo">STACKTION <span>BOOKS</span></div>
+    <div class="wrap top">
+      <div class="logo">STACKTION <span>BOOKS</span></div>
 
-    <form class="search" id="search-form">
-      <input id="keyword" type="text" placeholder="교재 제목을 검색하세요">
-      <button type="submit">검색</button>
-    </form>
+      <form class="search" id="search-form">
+        <input id="keyword" type="text" placeholder="어떤 교재를 찾으세요?">
+        <button type="submit">검색</button>
+      </form>
 
-    <div class="menu">
-      <button id="login-btn">로그인</button>
-      <a href="/cart.html">장바구니</a>
+      <div class="menu">
+        <button id="login-btn">로그인</button>
+        <a href="/cart.html">장바구니</a>
+      </div>
     </div>
+
+    <nav class="nav">
+      <div class="wrap">
+        <div class="nav-title">☰ 과정별 교재</div>
+        <div class="nav-links">
+          <a id="nav-all">전체 교재</a>
+          <a href="/cart.html">장바구니</a>
+        </div>
+      </div>
+    </nav>
   </header>
 
   <div class="modal-bg" id="login-modal">
@@ -102,8 +152,15 @@
     </form>
   </div>
 
-  <main>
+  <div class="wrap hero-row">
     <div class="tabs" id="tabs"></div>
+    <div class="banner">
+      <h1>강의에 필요한 교재,<br>한 곳에서 준비하세요</h1>
+      <p>과정을 고르면 그 과정의 교재만 모아서 보여드려요</p>
+    </div>
+  </div>
+
+  <main class="wrap">
     <h2 id="list-title">전체 교재</h2>
     <div id="book-list" class="grid"></div>
   </main>
@@ -180,13 +237,23 @@
       const books = Array.isArray(body.data) ? body.data : body.data.content;
 
       if (!books || books.length === 0) {
-        list.innerHTML = '<p class="empty">교재가 없어요 😢</p>';
+        showEmpty();
         return;
       }
 
       books.forEach(function (book) {
         list.appendChild(makeCard(book));
       });
+    }
+
+    // 보여줄 교재가 없을 때: "재고 준비중" 안내
+    function showEmpty() {
+      document.getElementById('book-list').innerHTML =
+        '<div class="empty">' +
+        '  <div class="icon">📦</div>' +
+        '  <div class="big">재고 준비중입니다</div>' +
+        '  <div class="small">곧 교재가 입고될 예정이에요. 조금만 기다려 주세요!</div>' +
+        '</div>';
     }
 
     function makeCard(book) {
@@ -220,7 +287,7 @@
 
       const meta = document.createElement('div');
       meta.className = 'meta';
-      meta.textContent = book.author + ' · ' + book.publisher;
+      meta.textContent = book.publisher ? book.author + ' · ' + book.publisher : book.author;
 
       const price = document.createElement('div');
       price.className = 'price';
@@ -323,6 +390,14 @@
       });
       setActiveTab(allTab);
 
+      // 임시 카테고리 test1 ~ test4 (아직 교재가 없어서 "재고 준비중" 화면이 떠요)
+      ['test1', 'test2', 'test3', 'test4'].forEach(function (name) {
+        makeTab(name, function () {
+          document.getElementById('list-title').textContent = name + ' 교재';
+          showEmpty();
+        });
+      });
+
       const response = await fetch('/api/courses');
       const body = await response.json();
       const courses = Array.isArray(body.data) ? body.data : (body.data.content || []);
@@ -336,10 +411,22 @@
       });
     }
 
+    document.getElementById('nav-all').addEventListener('click', function () {
+      document.querySelector('.tab').click();
+    });
+
     // ================= 시작 =================
     renderLoginButton();
     loadCourses();
-    loadBooks('/api/books', '전체 교재');
+
+    // 상세 페이지 검색창에서 넘어온 경우: /my-books.html?keyword=자바
+    const startKeyword = new URLSearchParams(location.search).get('keyword');
+    if (startKeyword) {
+      document.getElementById('keyword').value = startKeyword;
+      document.getElementById('search-form').requestSubmit();
+    } else {
+      loadBooks('/api/books', '전체 교재');
+    }
   </script>
 </body>
 </html>
