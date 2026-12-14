@@ -35,7 +35,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 
 ## 🔐 회원
 
-| 기능 | Method | URL | 로그인 | 보내는 값 | 돌려받는 값 | 에러 | 담당 |
+| 기능&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Method | URL | 로그인&nbsp;&nbsp;&nbsp; | 보내는 값 | 돌려받는 값 | 에러 | 담당&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 | --- | --- | --- | :---: | --- | --- | --- | :---: |
 | 회원가입 | POST | `/api/members/signup` | X | email, password, name | id, email, name, role | 400 INVALID_INPUT, 409 DUPLICATE_EMAIL | 진형민 |
 | 로그인 | POST | `/api/members/login` | X | email, password | accessToken, tokenType | 400 INVALID_INPUT, 401 LOGIN_FAILED | 진형민 |
@@ -43,7 +43,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 
 ## 📖 교재
 
-| 기능 | Method | URL | 로그인 | 보내는 값 | 돌려받는 값 | 에러 | 담당 |
+| 기능&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Method | URL | 로그인&nbsp;&nbsp;&nbsp; | 보내는 값 | 돌려받는 값 | 에러 | 담당&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 | --- | --- | --- | :---: | --- | --- | --- | :---: |
 | 교재 목록 조회 | GET | `/api/books` | X | keyword, category, page, size, sort | content, page, size, totalElements, totalPages, first, last | 400 INVALID_INPUT | 유하진 |
 | 교재 상세 조회 | GET | `/api/books/{bookId}` | X | bookId | bookId, title, author, publisher, isbn, category, description, price, stockQuantity, imageUrl, status, createdAt, updatedAt | 400 INVALID_INPUT, 404 BOOK_NOT_FOUND | 유하진 |
@@ -55,7 +55,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 
 ## 🎓 과정
 
-| 기능 | Method | URL | 로그인 | 보내는 값 | 돌려받는 값 | 에러 | 담당 |
+| 기능&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Method | URL | 로그인&nbsp;&nbsp;&nbsp; | 보내는 값 | 돌려받는 값 | 에러 | 담당&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 | --- | --- | --- | :---: | --- | --- | --- | :---: |
 | 과정 목록 조회 | GET | `/api/courses` | X | 없음 | courseId, name, category, description, isActive | - | 유하진 |
 | 🚧 과정 상세 조회 | GET | `/api/courses/{courseId}` | X | courseId | courseId, name, category, description, isActive | 400 INVALID_INPUT, 404 COURSE_NOT_FOUND | 유하진 |
@@ -68,7 +68,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 
 ## 🛒 장바구니
 
-| 기능 | Method | URL | 로그인 | 보내는 값 | 돌려받는 값 | 에러 | 담당 |
+| 기능&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Method | URL | 로그인&nbsp;&nbsp;&nbsp; | 보내는 값 | 돌려받는 값 | 에러 | 담당&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 | --- | --- | --- | :---: | --- | --- | --- | :---: |
 | 장바구니 조회 | GET | `/api/cart-items` | O | 없음 | cartId, items, totalCartPrice | 401 UNAUTHORIZED | 박제민 |
 | 상품 담기 | POST | `/api/cart-items` | O | bookId, quantity | cartItemId | 400 INVALID_INPUT, 401 UNAUTHORIZED, 404 MEMBER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 BOOK_NOT_ON_SALE, 409 OUT_OF_STOCK | 박제민 |
@@ -82,7 +82,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 
 ## 📦 주문·결제
 
-| 기능 | Method | URL | 로그인 | 보내는 값 | 돌려받는 값 | 에러 | 담당 |
+| 기능&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Method | URL | 로그인&nbsp;&nbsp;&nbsp; | 보내는 값 | 돌려받는 값 | 에러 | 담당&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 | --- | --- | --- | :---: | --- | --- | --- | :---: |
 | 주문 생성 | POST | `/api/orders` | O | items[{bookId, quantity}] | orderId, status, totalPrice, items[{bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 401 UNAUTHORIZED, 404 MEMBER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 BOOK_NOT_ON_SALE, 409 OUT_OF_STOCK | 진형민 |
 | 주문 목록 조회 | GET | `/api/orders` | O | page, size | content[{orderId, status, totalPrice, createdAt}], page, size, totalElements, totalPages | 400 INVALID_INPUT, 401 UNAUTHORIZED | 유하진 |
@@ -92,7 +92,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 
 ## ⭐ 리뷰
 
-| 기능 | Method | URL | 로그인 | 보내는 값 | 돌려받는 값 | 에러 | 담당 |
+| 기능&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Method | URL | 로그인&nbsp;&nbsp;&nbsp; | 보내는 값 | 돌려받는 값 | 에러 | 담당&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 | --- | --- | --- | :---: | --- | --- | --- | :---: |
 | 교재별 리뷰 목록 | GET | `/api/books/{bookId}/reviews` | X | bookId, page, size | content, page, size, totalElements | 400 INVALID_INPUT, 404 BOOK_NOT_FOUND | 유하진 |
 | 리뷰 상세 조회 | GET | `/api/reviews/{reviewId}` | X | reviewId | reviewId, bookId, authorName, rating, content, createdAt, updatedAt | 404 REVIEW_NOT_FOUND | 유하진 |
