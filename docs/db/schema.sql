@@ -12,7 +12,7 @@ CREATE DATABASE IF NOT EXISTS textbook_shop
 USE textbook_shop;
 
 -- 재실행용 (FK 참조 순서의 역순으로 삭제)
-DROP TABLE IF EXISTS payments;
+DROP TABLE IF EXISTS payments; -- 이전 버전 테이블 정리용 (orders.status로 통합되어 삭제)
 DROP TABLE IF EXISTS reviews;
 DROP TABLE IF EXISTS order_items;
 DROP TABLE IF EXISTS orders;
@@ -104,12 +104,13 @@ CREATE TABLE cart_items (
 
 -- 주문
 CREATE TABLE orders (
-    order_id    BIGINT      NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '주문 ID',
-    member_id   BIGINT      NOT NULL COMMENT '회원 ID',
-    status      VARCHAR(20) NOT NULL DEFAULT 'PENDING_PAYMENT' COMMENT '주문 상태 (PENDING_PAYMENT, PAID, CANCELLED)',
-    total_price BIGINT      NOT NULL CHECK (total_price >= 0) COMMENT '총 금액',
-    created_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '주문 일시',
-    updated_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '상태 변경 일시',
+    order_id       BIGINT       NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '주문 ID',
+    member_id      BIGINT       NOT NULL COMMENT '회원 ID',
+    status         VARCHAR(20)  NOT NULL DEFAULT 'PENDING_PAYMENT' COMMENT '주문 상태 (PENDING_PAYMENT, PAID, CANCELLED)',
+    total_price    BIGINT       NOT NULL CHECK (total_price >= 0) COMMENT '총 금액',
+    cancel_reason  VARCHAR(200) COMMENT '주문 취소 사유',
+    created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '주문 일시',
+    updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '상태 변경 일시',
     CONSTRAINT fk_orders_member FOREIGN KEY (member_id) REFERENCES members (id)
 );
 
@@ -136,20 +137,8 @@ CREATE TABLE reviews (
     content       VARCHAR(4000) NOT NULL COMMENT '리뷰 내용',
     created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '작성 일시',
     updated_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
-    CONSTRAINT uq_reviews_order_item UNIQUE (order_item_id),
+    CONSTRAINT uk_reviews_order_item UNIQUE (order_item_id),
     CONSTRAINT fk_reviews_book       FOREIGN KEY (book_id)       REFERENCES books (book_id),
     CONSTRAINT fk_reviews_member     FOREIGN KEY (member_id)     REFERENCES members (id),
     CONSTRAINT fk_reviews_order_item FOREIGN KEY (order_item_id) REFERENCES order_items (order_item_id)
-);
-
-
--- 결제
-CREATE TABLE payments (
-    payment_id BIGINT      NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '결제 ID',
-    order_id   BIGINT      NOT NULL UNIQUE COMMENT '주문 ID',
-    amount     BIGINT      NOT NULL CHECK (amount >= 0) COMMENT '결제 금액',
-    status     VARCHAR(20) NOT NULL DEFAULT 'PAID' COMMENT '결제 상태 (PAID, CANCELLED)',
-    paid_at    TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '결제 일시',
-    updated_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
-    CONSTRAINT fk_payments_order FOREIGN KEY (order_id) REFERENCES orders (order_id)
 );
