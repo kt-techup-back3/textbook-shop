@@ -1,6 +1,6 @@
 <div align="center">
 
-# 📚 Textbook Shop (가칭)
+# 📚 Stacktion Books
 
 **수강생을 위한 교재 판매 서비스 백엔드 API**
 
@@ -49,26 +49,26 @@ KT cloud TECH UP 백엔드 10월 개강반 · **3조 STACKTION** · 기본 프�
 | 기능 | 설명 |
 | --- | --- |
 | 🔐 회원 | 회원가입, 로그인(JWT), 관리자/일반 회원 권한 |
-| 📖 교재 | 과정별 교재 목록, 상세 조회, 제목·저자 검색, 페이징 |
-| 🛒 장바구니 | 담기, 조회, 수량 변경, 삭제 |
+| 📖 교재 | 과정별 교재 목록, 상세 조회, 제목·저자·설명 검색, 페이징 |
+| 🛒 장바구니 | 담기, 조회, 수량 변경, 삭제, 품절 상품 정리 |
 | 🎁 교재 세트 | **과정별 교재 세트를 한 번의 요청으로 장바구니에 담기** |
 | 📦 주문·결제 | 주문 생성, 재고 차감, 모의 결제, 주문 취소(재고 복구) |
-| ⭐ 리뷰 | 별점 1~5, 평균 별점, **구매한 회원만 작성 가능** |
+| ⭐ 리뷰 | 별점 1~5, 평균 별점, **결제한 주문 상품에만 작성 가능** |
+| 🛠️ 관리자 | 교재 등록·수정, 판매 상태 변경, 재고 추가·수정 |
 
 ## 👥 팀원
 
 | 이름 | 역할 | 담당 |
 | :---: | :---: | --- |
-| [진형민](https://github.com/jinhyeongmin907-art) | 팀장 · PM | 회원가입 · 로그인(JWT) · 권한 · 입력값 검증 / 일정 관리 · 기록 |
-| 구용진 | 부팀장 · 아키텍처 | 공통 모듈 · ERD · GitHub 관리 · 교재 세트 담기 |
-| 박제민 | 장바구니 | 장바구니 담기 · 조회 · 수량 변경 · 삭제 |
-| 이하진 | 교재 · 리뷰 | 과정·교재 조회 · 검색 · 페이징 · 관리자 등록 · 리뷰·별점 |
-| 김건우 | 주문 · 결제 | 주문 생성 · 재고 차감 · 모의 결제 · 주문 취소 · 재고 동시성 테스트 |
+| [진형민](https://github.com/jinhyeongmin907-art) | 팀장 · PM | 회원가입 · 로그인(JWT) · 권한 · 입력값 검증 · 주문 생성 · 재고 차감 · 재고 동시성 / 일정 관리 · 기록 |
+| 구용진 | 부팀장 · 아키텍처 | 공통 모듈 · ERD · GitHub 관리 · 교재 세트 담기 · 관리자 재고 추가·수정 |
+| 박제민 | 장바구니 · 결제 | 장바구니 담기 · 조회 · 수량 변경 · 삭제 · 품절 상품 정리 · 모의 결제 · 주문 취소 |
+| 유하진 | 교재 · 리뷰 | 과정·교재 조회 · 검색 · 페이징 · 관리자 교재 등록 · 수정 · 판매 상태 변경 · 주문 조회 · 리뷰·별점 |
 
 ## 🏗️ 시스템 구조
 
 ```
-Client (Postman · Swagger UI)
+Client (Postman · Swagger UI · 웹 화면)
         │  HTTP / JSON
         ▼
 Controller   요청 받기 · 입력값 검증(@Valid)
@@ -84,21 +84,23 @@ MySQL
 
 ## 🗂️ ERD
 
-> [ERD 이미지 추가 예정]
+> <img src="docs/db/erd.png" alt="ERD"  width="800">
 
 ## 📑 API 문서
 
 - Swagger UI: `http://localhost:8080/swagger-ui/index.html`
-- 전체 API 명세: [docs/API.md](docs/API.md) *(작성 예정)*
+- 전체 API 명세: [docs/API.md](docs/API.md)
 
 ## 📁 폴더 구조
 
 ```
 src/main/java/com/stacktion/textbook
  ├─ member     회원·인증
- ├─ book       과정·교재·리뷰
+ ├─ book       교재·관리자 교재·재고
+ ├─ course     과정·과정별 교재
  ├─ cart       장바구니 · 교재 세트 담기
  ├─ order      주문·결제
+ ├─ review     리뷰·별점
  └─ global     공통 응답 · 예외 처리 · 설정
 ```
 
@@ -115,6 +117,10 @@ CREATE DATABASE textbook_shop;
 
 # 4. 실행
 ./gradlew bootRun
+
+# 5. 접속
+#    웹 화면: http://localhost:8080/my-books.html
+#    Swagger: http://localhost:8080/swagger-ui/index.html
 ```
 
 ## 🤝 협업 방식
