@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>주문 내역 | STACKTION BOOKS</title>
+  <style>
+    body { margin: 0; font-family: "Malgun Gothic", sans-serif; background: white; color: #222; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+    /* ===== 헤더: my-books.html과 같은 모양 ===== */
+    .top { display: flex; align-items: center; gap: 28px; padding: 20px; }
+    .logo { font-size: 26px; font-weight: bold; color: #1E2A4A; white-space: nowrap; text-decoration: none; }
+    .logo span { color: #0F8B8D; }
+    .search {
+      flex: 1; max-width: 520px; display: flex; align-items: center;
+      border: 2px solid #0F8B8D; border-radius: 30px; padding: 4px 6px 4px 20px;
+    }
+    .search input { flex: 1; border: none; outline: none; font-size: 15px; padding: 8px 0; }
+    .search button { border: none; background: #0F8B8D; color: white; border-radius: 20px; padding: 8px 18px; font-size: 14px; cursor: pointer; }
+    .menu { margin-left: auto; white-space: nowrap; font-size: 13px; }
+    .menu a { color: #555; text-decoration: none; margin-left: 12px; }
+    .nav { border-bottom: 1px solid #E5E7EB; }
+    .nav .wrap { display: flex; align-items: stretch; }
+    .nav-title {
+      width: 200px; background: #0F8B8D; color: white; font-weight: bold; text-decoration: none;
+      padding: 14px 20px; box-sizing: border-box; font-size: 16px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 24px; padding-left: 24px; font-size: 15px; }
+    .nav-links a { color: #222; text-decoration: none; }
+    .nav-links a:hover, .nav-links a.on { color: #0F8B8D; font-weight: bold; }
+
+    /* ===== 주문 표 ===== */
+    main.wrap { padding: 36px 20px 60px; }
+    h2 { font-size: 26px; font-weight: normal; margin: 0 0 20px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; padding: 14px 10px; border-top: 2px solid #222; border-bottom: 1px solid #E5E7EB; color: #555; font-weight: bold; }
+    td { padding: 16px 10px; border-bottom: 1px solid #E5E7EB; }
+    td.price { font-weight: bold; color: #D14343; }
+    td a { color: #1E2A4A; text-decoration: none; font-weight: bold; }
+    td a:hover { text-decoration: underline; }
+
+    .status { display: inline-block; font-size: 12px; font-weight: bold; padding: 3px 10px; border-radius: 12px; }
+    .status.PAID { color: #0F8B8D; background: #E6F4F4; }
+    .status.PENDING_PAYMENT { color: #B45309; background: #FEF3C7; }
+    .status.CANCELLED { color: #6B7280; background: #F3F4F6; }
+
+    .cancel-btn {
+      padding: 6px 14px; border: 1px solid #D1D5DB; background: white; border-radius: 20px;
+      font-size: 12px; color: #555; cursor: pointer;
+    }
+    .cancel-btn:hover { border-color: #D14343; color: #D14343; }
+    .cancel-btn:disabled { color: #9CA3AF; cursor: default; border-color: #E5E7EB; }
+
+    .pager { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
+    .pager button {
+      padding: 6px 14px; border: 1px solid #D1D5DB; background: white; border-radius: 20px; cursor: pointer;
+    }
+    .pager button:disabled { color: #9CA3AF; cursor: default; }
+    .pager span { padding: 6px 10px; font-size: 14px; color: #555; }
+
+    /* ===== 취소 사유 창 ===== */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5);
+      display: none; align-items: center; justify-content: center;
+    }
+    .modal-bg.open { display: flex; }
+    .modal { background: white; border-radius: 16px; padding: 28px; width: 400px; }
+    .modal h3 { margin: 0 0 6px; color: #1E2A4A; }
+    .modal .sub { margin: 0 0 18px; color: #6B7280; font-size: 13px; }
+    .reason { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #E5E7EB;
+              border-radius: 10px; margin-bottom: 8px; cursor: pointer; font-size: 14px; }
+    .reason:hover { border-color: #0F8B8D; }
+    .reason input { accent-color: #0F8B8D; }
+    #reason-etc {
+      width: 100%; box-sizing: border-box; min-height: 70px; padding: 10px; font-size: 14px; font-family: inherit;
+      border: 1px solid #D1D5DB; border-radius: 10px; resize: vertical; margin-top: 2px;
+    }
+    .etc-count { text-align: right; font-size: 12px; color: #9CA3AF; }
+    .modal .error { color: #D14343; font-size: 13px; min-height: 18px; margin: 6px 0; }
+    .modal-buttons { display: flex; gap: 8px; }
+    .modal-buttons button { flex: 1; padding: 12px; border-radius: 24px; font-size: 14px; font-weight: bold; cursor: pointer; }
+    .btn-close { background: white; color: #555; border: 1px solid #D1D5DB; }
+    .btn-confirm { background: #D14343; color: white; border: 1px solid #D14343; }
+    .btn-confirm:disabled { background: #9CA3AF; border-color: #9CA3AF; cursor: default; }
+
+    /* ===== 결과 안내 줄 ===== */
+    .notice { display: none; justify-content: space-between; align-items: center; background: #E6F4F4; color: #0F8B8D;
+              padding: 14px 18px; border-radius: 12px; margin-bottom: 18px; font-size: 14px; font-weight: bold; }
+    .notice.show { display: flex; }
+    .notice.fail { background: #FDECEC; color: #D14343; }
+    .notice a { color: inherit; }
+
+    .empty { text-align: center; padding: 70px 0; background: #F7F8FA; border-radius: 16px; color: #6B7280; }
+    .empty .icon { font-size: 40px; }
+    .empty .big { font-size: 18px; color: #1E2A4A; font-weight: bold; margin: 10px 0 4px; }
+    .empty a {
+      display: inline-block; margin-top: 18px; padding: 10px 24px; border-radius: 20px;
+      background: #0F8B8D; color: white; text-decoration: none; font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="wrap top">
+      <a class="logo" href="/my-books.html">STACKTION <span>BOOKS</span></a>
+      <form class="search" action="/my-books.html" method="get">
+        <input name="keyword" type="text" placeholder="어떤 교재를 찾으세요?">
+        <button type="submit">검색</button>
+      </form>
+      <div class="menu">
+        <a href="/my-books.html">교재 목록</a>
+        <a href="/cart.html">장바구니</a>
+        <a href="/my-orders.html">주문 내역</a>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="wrap">
+        <a class="nav-title" href="/my-books.html">☰ 과정별 교재</a>
+        <div class="nav-links">
+          <a href="/my-books.html">전체 교재</a>
+          <a href="/cart.html">장바구니</a>
+          <a class="on" href="/my-orders.html">주문 내역</a>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <h2>주문 내역</h2>
+    <div class="notice" id="notice"><span id="notice-text"></span><a id="notice-link" href="/cart.html">장바구니 보기 →</a></div>
+    <div id="content">불러오는 중...</div>
+  </main>
+
+  <!-- 주문 취소 사유 선택 창 -->
+  <div class="modal-bg" id="cancel-modal">
+    <form class="modal" id="cancel-form">
+      <h3 id="cancel-title">주문 취소</h3>
+      <p class="sub" id="cancel-sub"></p>
+      <label class="reason"><input type="radio" name="reason" value="단순 변심"> 단순 변심</label>
+      <label class="reason"><input type="radio" name="reason" value="다른 교재로 다시 주문할게요"> 다른 교재로 다시 주문할게요</label>
+      <label class="reason"><input type="radio" name="reason" value="교재나 수량을 잘못 선택했어요"> 교재나 수량을 잘못 선택했어요</label>
+      <label class="reason"><input type="radio" name="reason" value="강의 일정이 바뀌었어요"> 강의 일정이 바뀌었어요</label>
+      <label class="reason"><input type="radio" name="reason" value="기타"> 기타 (직접 입력)</label>
+      <textarea id="reason-etc" maxlength="190" placeholder="취소 사유를 적어 주세요" hidden></textarea>
+      <div class="etc-count" id="etc-count" hidden>0 / 190</div>
+      <p class="error" id="cancel-error"></p>
+      <div class="modal-buttons">
+        <button type="button" class="btn-close" id="cancel-close">닫기</button>
+        <button type="submit" class="btn-confirm" id="cancel-submit">주문 취소하기</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const TOKEN_KEY = 'stacktion_jwt';
+    const PAGE_SIZE = 10;
+    const STATUS_TEXT = { PENDING_PAYMENT: '결제대기', PAID: '결제완료', CANCELLED: '취소' };
+    let currentPage = 0;
+
+    function won(n) {
+      return Number(n).toLocaleString('ko-KR') + '원';
+    }
+
+    function showMessage(icon, message, linkText, linkHref) {
+      const box = document.getElementById('content');
+      box.innerHTML = '<div class="empty"><div class="icon"></div><div class="big"></div><a></a></div>';
+      box.querySelector('.icon').textContent = icon;
+      box.querySelector('.big').textContent = message;
+      box.querySelector('a').textContent = linkText;
+      box.querySelector('a').href = linkHref;
+    }
+
+    // 로그인이 필요한 API 호출. 토큰 없음·401 이면 안내 화면을 띄우고 null
+    async function authFetch(url, options) {
+      const token = localStorage.getItem(TOKEN_KEY);
+      if (!token) {
+        showMessage('🔒', '로그인이 필요해요', '로그인하러 가기', '/my-books.html');
+        return null;
+      }
+      const response = await fetch(url, Object.assign({}, options, {
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
+      }));
+      if (response.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        showMessage('🔒', '로그인이 만료됐어요. 다시 로그인해 주세요', '로그인하러 가기', '/my-books.html');
+        return null;
+      }
+      return response.json();
+    }
+
+    async function loadOrders(page) {
+      const body = await authFetch('/api/orders?page=' + page + '&size=' + PAGE_SIZE);
+      if (!body) return;
+      if (!body.success) {
+        showMessage('⚠️', body.message || '주문 내역을 불러오지 못했어요', '교재 보러 가기', '/my-books.html');
+        return;
+      }
+
+      const data = body.data;
+      currentPage = data.page;
+      if (!data.content || data.content.length === 0) {
+        showMessage('🧾', '아직 주문한 교재가 없어요', '교재 보러 가기', '/my-books.html');
+        return;
+      }
+      render(data);
+    }
+
+    function render(data) {
+      const box = document.getElementById('content');
+      box.innerHTML =
+        '<table><thead><tr>' +
+        '<th>주문번호</th><th>주문 일시</th><th>상태</th><th>결제 금액</th><th></th>' +
+        '</tr></thead><tbody id="rows"></tbody></table>' +
+        '<div class="pager"><button id="prev">이전</button><span id="page-info"></span><button id="next">다음</button></div>';
+
+      const rows = document.getElementById('rows');
+      data.content.forEach(function (order) {
+        const tr = document.createElement('tr');
+
+        const idCell = document.createElement('td');
+        const link = document.createElement('a');
+        link.href = '/order-complete.html?orderId=' + order.orderId;
+        link.textContent = order.orderId;
+        idCell.appendChild(link);
+
+        const dateCell = document.createElement('td');
+        dateCell.textContent = order.createdAt ? order.createdAt.replace('T', ' ').substring(0, 16) : '-';
+
+        const statusCell = document.createElement('td');
+        const status = document.createElement('span');
+        status.className = 'status ' + order.status;
+        status.textContent = STATUS_TEXT[order.status] || order.status;
+        statusCell.appendChild(status);
+
+        const priceCell = document.createElement('td');
+        priceCell.className = 'price';
+        priceCell.textContent = won(order.totalPrice);
+
+        const actionCell = document.createElement('td');
+        if (order.status === 'PENDING_PAYMENT' || order.status === 'PAID') {
+          const btn = document.createElement('button');
+          btn.className = 'cancel-btn';
+          btn.textContent = order.status === 'PAID' ? '결제 취소' : '주문 취소';
+          btn.addEventListener('click', function () { openCancel(order); });
+          actionCell.appendChild(btn);
+        }
+
+        tr.appendChild(idCell);
+        tr.appendChild(dateCell);
+        tr.appendChild(statusCell);
+        tr.appendChild(priceCell);
+        tr.appendChild(actionCell);
+        rows.appendChild(tr);
+      });
+
+      document.getElementById('page-info').textContent = (data.page + 1) + ' / ' + Math.max(data.totalPages, 1);
+      document.getElementById('prev').disabled = data.page <= 0;
+      document.getElementById('next').disabled = data.page + 1 >= data.totalPages;
+      document.getElementById('prev').addEventListener('click', function () { loadOrders(currentPage - 1); });
+      document.getElementById('next').addEventListener('click', function () { loadOrders(currentPage + 1); });
+    }
+
+    // ================= 주문 취소 (사유 선택) =================
+    //  - 서버가 재고를 되돌리고, 결제완료 주문이면 교재를 장바구니에 다시 담아 줌
+    let cancelTarget = null;   // 지금 취소하려는 주문
+
+    function openCancel(order) {
+      cancelTarget = order;
+      document.getElementById('cancel-form').reset();
+      document.getElementById('reason-etc').hidden = true;
+      document.getElementById('etc-count').hidden = true;
+      document.getElementById('cancel-error').textContent = '';
+      document.getElementById('cancel-submit').disabled = false;
+      const paid = order.status === 'PAID';
+      document.getElementById('cancel-title').textContent = paid ? '결제 취소' : '주문 취소';
+      document.getElementById('cancel-submit').textContent = paid ? '결제 취소하기' : '주문 취소하기';
+      document.getElementById('cancel-sub').textContent =
+        '주문번호 ' + order.orderId + ' · ' + won(order.totalPrice) +
+        (order.status === 'PAID' ? ' — 결제가 취소되고 교재는 장바구니에 다시 담겨요.' : '');
+      document.getElementById('cancel-modal').classList.add('open');
+    }
+
+    function closeCancel() {
+      document.getElementById('cancel-modal').classList.remove('open');
+      cancelTarget = null;
+    }
+
+    // "기타"를 고르면 직접 입력 칸 보이기
+    document.querySelectorAll('input[name="reason"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        const etc = radio.value === '기타';
+        document.getElementById('reason-etc').hidden = !etc;
+        document.getElementById('etc-count').hidden = !etc;
+        if (etc) document.getElementById('reason-etc').focus();
+      });
+    });
+
+    document.getElementById('reason-etc').addEventListener('input', function () {
+      document.getElementById('etc-count').textContent = this.value.length + ' / 190';
+    });
+
+    document.getElementById('cancel-close').addEventListener('click', closeCancel);
+
+    document.getElementById('cancel-form').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const checked = document.querySelector('input[name="reason"]:checked');
+      const error = document.getElementById('cancel-error');
+      if (!checked) {
+        error.textContent = '취소 사유를 골라 주세요.';
+        return;
+      }
+
+      let reason = checked.value;
+      if (reason === '기타') {
+        const text = document.getElementById('reason-etc').value.trim();
+        if (text === '') {
+          error.textContent = '기타 사유를 적어 주세요.';
+          return;
+        }
+        reason = '기타: ' + text;
+      }
+
+      const order = cancelTarget;
+      document.getElementById('cancel-submit').disabled = true;
+      const body = await authFetch('/api/orders/' + order.orderId + '/cancel', {
+        method: 'POST',
+        body: JSON.stringify({ reason: reason })
+      });
+      closeCancel();
+      if (!body) return;
+
+      if (body.success) {
+        showNotice(order.status === 'PAID'
+          ? '주문번호 ' + order.orderId + ' 결제를 취소했어요. 교재를 장바구니에 다시 담았어요. (사유: ' + reason + ')'
+          : '주문번호 ' + order.orderId + ' 주문을 취소했어요. (사유: ' + reason + ')',
+          order.status === 'PAID', false);
+      } else {
+        showNotice(body.message || '취소하지 못했어요.', false, true);
+      }
+      loadOrders(currentPage);
+    });
+
+    // 표 위에 결과 안내 (alert 대신)
+    function showNotice(text, showCartLink, fail) {
+      const notice = document.getElementById('notice');
+      document.getElementById('notice-text').textContent = text;
+      document.getElementById('notice-link').hidden = !showCartLink;
+      notice.classList.toggle('fail', fail);
+      notice.classList.add('show');
+    }
+
+    loadOrders(0);
+  </script>
+</body>
+</html>

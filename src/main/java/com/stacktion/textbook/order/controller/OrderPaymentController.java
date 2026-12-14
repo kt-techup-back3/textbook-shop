@@ -1,6 +1,7 @@
 package com.stacktion.textbook.order.controller;
 
 import com.stacktion.textbook.global.response.ApiResponse;
+import com.stacktion.textbook.order.dto.OrderCancelRequest;
 import com.stacktion.textbook.order.dto.OrderResponse;
 import com.stacktion.textbook.order.dto.PaymentRequest;
 import com.stacktion.textbook.order.service.OrderPaymentService;
@@ -59,15 +60,19 @@ public class OrderPaymentController {
             summary = "주문 취소",
             description = """
                     결제 대기와 결제 완료 주문 모두 취소할 수 있습니다.
-                    취소하면 차감했던 재고가 복구됩니다. 장바구니에는 다시 담기지 않습니다.
+                    취소하면 차감했던 재고가 복구됩니다.
+                    결제 완료 주문을 취소하면 교재가 장바구니에 다시 담깁니다. (판매중이 아니거나 재고가 없는 교재는 제외)
+                    body 의 reason 으로 취소 사유를 남길 수 있습니다. (생략 가능, 200자 이하)
                     이미 취소된 주문은 다시 취소할 수 없습니다.
                     """
     )
     @PostMapping("/{orderId}/cancel")
     public ResponseEntity<ApiResponse<OrderResponse>> cancelOrder(
             @AuthenticationPrincipal Long memberId,
-            @PathVariable("orderId") Long orderId) {
-        OrderResponse response = orderPaymentService.cancelOrder(memberId, orderId);
+            @PathVariable("orderId") Long orderId,
+            @Valid @RequestBody(required = false) OrderCancelRequest request) {
+        String reason = (request == null) ? null : request.reason();
+        OrderResponse response = orderPaymentService.cancelOrder(memberId, orderId, reason);
         return ResponseEntity.ok(ApiResponse.ok(response, "주문이 취소되었습니다."));
     }
 }

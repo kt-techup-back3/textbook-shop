@@ -9,7 +9,7 @@
 
     /* ===== 1줄: 로고 · 둥근 검색창 · 메뉴 ===== */
     .top { display: flex; align-items: center; gap: 28px; padding: 20px; }
-    .logo { font-size: 26px; font-weight: bold; color: #1E2A4A; white-space: nowrap; }
+    .logo { font-size: 26px; font-weight: bold; color: #1E2A4A; white-space: nowrap; text-decoration: none; }
     .logo span { color: #0F8B8D; }
 
     .search {
@@ -101,6 +101,15 @@
     .add-btn:disabled { color: #9CA3AF; cursor: default; }
     .add-btn:disabled:hover { border-color: #D1D5DB; }
 
+    /* 품절 카드: 흐리게 + 표지 위 배지 */
+    .card .cover { position: relative; }
+    .card.sold-out img { opacity: 0.45; }
+    .soldout-tag {
+      position: absolute; top: 12px; left: 12px; background: #1E2A4A; color: white;
+      font-size: 12px; font-weight: bold; padding: 4px 10px; border-radius: 12px;
+    }
+    .stock-msg { color: #D14343; font-size: 12px; margin: -6px 0 10px; }
+
     .modal-bg {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5);
       display: none; align-items: center; justify-content: center;
@@ -117,7 +126,8 @@
 
   <header>
     <div class="wrap top">
-      <div class="logo">STACKTION <span>BOOKS</span></div>
+      <!-- 로고를 누르면 처음 화면(전체 교재)으로 -->
+      <a class="logo" href="/my-books.html">STACKTION <span>BOOKS</span></a>
 
       <form class="search" id="search-form">
         <input id="keyword" type="text" placeholder="어떤 교재를 찾으세요?">
@@ -127,6 +137,7 @@
       <div class="menu">
         <button id="login-btn">로그인</button>
         <a href="/cart.html">장바구니</a>
+        <a href="/my-orders.html">주문 내역</a>
       </div>
     </div>
 
@@ -136,6 +147,7 @@
         <div class="nav-links">
           <a id="nav-all">전체 교재</a>
           <a href="/cart.html">장바구니</a>
+          <a href="/my-orders.html">주문 내역</a>
         </div>
       </div>
     </nav>
@@ -226,7 +238,8 @@
       '/images/image_stacktion3.jpg'
     ];
 
-    async function loadBooks(url, title) {
+    // emptyText: 교재가 하나도 없을 때 보여줄 문구 (검색 / 과정별로 다름)
+    async function loadBooks(url, title, emptyText) {
       document.getElementById('list-title').textContent = title;
 
       const list = document.getElementById('book-list');
@@ -237,7 +250,7 @@
       const books = Array.isArray(body.data) ? body.data : body.data.content;
 
       if (!books || books.length === 0) {
-        showEmpty();
+        showEmpty(emptyText || '등록된 교재가 없습니다');
         return;
       }
 
@@ -246,19 +259,23 @@
       });
     }
 
-    // 보여줄 교재가 없을 때: "재고 준비중" 안내
-    function showEmpty() {
-      document.getElementById('book-list').innerHTML =
+    // 보여줄 교재가 없을 때 안내 (문구는 textContent 로 넣어서 검색어에 태그가 있어도 안전)
+    function showEmpty(message) {
+      const list = document.getElementById('book-list');
+      list.innerHTML =
         '<div class="empty">' +
-        '  <div class="icon">📦</div>' +
-        '  <div class="big">재고 준비중입니다</div>' +
-        '  <div class="small">곧 교재가 입고될 예정이에요. 조금만 기다려 주세요!</div>' +
+        '  <div class="icon">📚</div>' +
+        '  <div class="big"></div>' +
+        '  <div class="small">다른 과정이나 검색어로 찾아 보세요.</div>' +
         '</div>';
+      list.querySelector('.big').textContent = message;
     }
 
     function makeCard(book) {
       const card = document.createElement('div');
       card.className = 'card';
+      const soldOut = book.status === 'SOLD_OUT' || book.stockQuantity === 0;
+      if (soldOut) card.classList.add('sold-out');
 
       // ✨ 7단계: 상세 페이지로 이동하는 함수
       //    ?bookId=23 처럼 "몇 번 책인지"를 주소 뒤에 붙여서 넘겨요 (쿼리 파라미터)
@@ -270,6 +287,16 @@
       img.src = book.imageUrl || DEFAULT_COVERS[book.bookId % 3];
       img.alt = book.title;
       img.addEventListener('click', goDetail);   // ✨ 7단계: 표지 클릭 → 상세
+
+      const cover = document.createElement('div');
+      cover.className = 'cover';
+      cover.appendChild(img);
+      if (soldOut) {
+        const tag = document.createElement('span');
+        tag.className = 'soldout-tag';
+        tag.textContent = '품절';
+        cover.appendChild(tag);
+      }
 
       const info = document.createElement('div');
       info.className = 'info';
@@ -295,10 +322,10 @@
 
       const button = document.createElement('button');
       button.className = 'add-btn';
-      if (book.status === 'ON_SALE') {
+      if (book.status === 'ON_SALE' && !soldOut) {
         button.textContent = '장바구니 담기';
       } else {
-        button.textContent = '구매 불가';
+        button.textContent = soldOut ? '품절' : '구매 불가';
         button.disabled = true;
       }
       button.addEventListener('click', function () {
@@ -308,8 +335,14 @@
       info.appendChild(title);
       info.appendChild(meta);
       info.appendChild(price);
+      if (soldOut) {
+        const msg = document.createElement('div');
+        msg.className = 'stock-msg';
+        msg.textContent = '재고 준비중입니다';
+        info.appendChild(msg);
+      }
       info.appendChild(button);
-      card.appendChild(img);
+      card.appendChild(cover);
       card.appendChild(info);
       return card;
     }
@@ -358,7 +391,8 @@
         return;
       }
       loadBooks('/api/books?keyword=' + encodeURIComponent(keyword),
-                '"' + keyword + '" 검색 결과');
+                '"' + keyword + '" 검색 결과',
+                "'" + keyword + "' 검색 결과가 없습니다");
     });
 
     // ================= 과정 탭 =================
@@ -390,16 +424,9 @@
       });
       setActiveTab(allTab);
 
-      // 임시 카테고리 test1 ~ test4 (아직 교재가 없어서 "재고 준비중" 화면이 떠요)
-      ['test1', 'test2', 'test3', 'test4'].forEach(function (name) {
-        makeTab(name, function () {
-          document.getElementById('list-title').textContent = name + ' 교재';
-          showEmpty();
-        });
-      });
-
       const response = await fetch('/api/courses');
       const body = await response.json();
+      if (!body.success || !body.data) return;   // 과정 조회 실패 → "전체 교재" 탭만
       const courses = Array.isArray(body.data) ? body.data : (body.data.content || []);
 
       courses.forEach(function (course) {

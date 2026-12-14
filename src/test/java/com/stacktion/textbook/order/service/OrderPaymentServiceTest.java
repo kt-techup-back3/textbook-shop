@@ -15,6 +15,7 @@ import com.stacktion.textbook.member.repository.MemberRepository;
 import com.stacktion.textbook.order.dto.OrderCreateRequest;
 import com.stacktion.textbook.order.dto.OrderItemRequest;
 import com.stacktion.textbook.order.dto.OrderResponse;
+import com.stacktion.textbook.order.repository.OrderRepository;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -46,6 +47,9 @@ class OrderPaymentServiceTest {
 
     @Autowired
     private BookRepository bookRepository;
+
+    @Autowired
+    private OrderRepository orderRepository;
 
     private Member member;
     private Member otherMember;
@@ -254,5 +258,72 @@ class OrderPaymentServiceTest {
 
         assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN);
         assertThat(book.getStockQuantity()).isEqualTo(7);
+    }
+
+    // =====================================================================
+    // 3. 결제 취소 → 장바구니 복원 / 취소 사유
+    // =====================================================================
+
+    @Test
+    @DisplayName("결제완료 주문을 취소하면 교재가 장바구니에 다시 담기고 사유가 남는다")
+    void cancel_paidOrder_restoresCartAndSavesReason() {
+        Book book = saveBook(10000, 10);
+        addToCart(member.getId(), book.getId(), 2);
+        OrderResponse created = order(member.getId(), book.getId(), 2);
+        orderPaymentService.payOrder(member.getId(), created.orderId(), 20000);
+        assertThat(cartService.getCart(member.getId()).getItems()).isEmpty();   // 결제하면 장바구니에서 빠짐
+
+        orderPaymentService.cancelOrder(member.getId(), created.orderId(), "단순 변심");
+
+        List<CartItemResponse> cartItems = cartService.getCart(member.getId()).getItems();
+        assertThat(cartItems).hasSize(1);
+        assertThat(cartItems.get(0).getBookId()).isEqualTo(book.getId());
+        assertThat(cartItems.get(0).getQuantity()).isEqualTo(2);
+        assertThat(orderRepository.findById(created.orderId()).orElseThrow().getCancelReason())
+                .isEqualTo("단순 변심");
+    }
+
+    @Test
+    @DisplayName("결제완료 취소: 장바구니에 같은 교재가 있으면 수량을 더한다")
+    void cancel_paidOrder_addsToExistingCartItem() {
+        Book book = saveBook(10000, 10);
+        OrderResponse created = order(member.getId(), book.getId(), 2);
+        orderPaymentService.payOrder(member.getId(), created.orderId(), 20000);
+        addToCart(member.getId(), book.getId(), 1);   // 결제 뒤에 같은 교재를 또 담아 둔 상태
+
+        orderPaymentService.cancelOrder(member.getId(), created.orderId(), "기타: 다른 반으로 옮겼어요");
+
+        List<CartItemResponse> cartItems = cartService.getCart(member.getId()).getItems();
+        assertThat(cartItems).hasSize(1);
+        assertThat(cartItems.get(0).getQuantity()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("결제대기 주문 취소는 장바구니를 건드리지 않는다 (수량이 두 배가 되지 않음)")
+    void cancel_pendingOrder_doesNotTouchCart() {
+        Book book = saveBook(10000, 10);
+        addToCart(member.getId(), book.getId(), 2);
+        OrderResponse created = order(member.getId(), book.getId(), 2);
+
+        orderPaymentService.cancelOrder(member.getId(), created.orderId(), "결제 실패");
+
+        List<CartItemResponse> cartItems = cartService.getCart(member.getId()).getItems();
+        assertThat(cartItems).hasSize(1);
+        assertThat(cartItems.get(0).getQuantity()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("판매중지된 교재는 결제 취소해도 장바구니에 다시 담지 않는다 (취소는 성공)")
+    void cancel_paidOrder_skipsInactiveBook() {
+        Book book = saveBook(10000, 10);
+        OrderResponse created = order(member.getId(), book.getId(), 2);
+        orderPaymentService.payOrder(member.getId(), created.orderId(), 20000);
+        ReflectionTestUtils.setField(book, "status", Book.Status.INACTIVE);
+
+        OrderResponse cancelled = orderPaymentService.cancelOrder(member.getId(), created.orderId(), null);
+
+        assertThat(cancelled.status()).isEqualTo("CANCELLED");
+        assertThat(cartService.getCart(member.getId()).getItems()).isEmpty();
+        assertThat(orderRepository.findById(created.orderId()).orElseThrow().getCancelReason()).isNull();
     }
 }
