@@ -1,4 +1,3 @@
-
 package com.stacktion.textbook.order.service;
 
 import com.stacktion.textbook.book.entity.Book;
@@ -50,6 +49,7 @@ class OrderQueryServiceTest {
     private static final Long OTHER_MEMBER_ID = 2L;
     private static final Long ORDER_ID = 10L;
     private static final Long BOOK_ID = 21L;
+    private static final Long ORDER_ITEM_ID = 31L;
 
     private static final LocalDateTime CREATED_AT =
             LocalDateTime.of(2026, 12, 10, 10, 30);
@@ -103,6 +103,10 @@ class OrderQueryServiceTest {
         );
 
         order.addItem(book, 2);
+
+        ReflectionTestUtils.setField(
+                order.getOrderItems().get(0), "id", ORDER_ITEM_ID
+        );
     }
 
     // ==================================================
@@ -408,6 +412,7 @@ class OrderQueryServiceTest {
         OrderDetailResponse.Item item =
                 response.items().get(0);
 
+        assertThat(item.orderItemId()).isEqualTo(ORDER_ITEM_ID);
         assertThat(item.bookId()).isEqualTo(BOOK_ID);
         assertThat(item.title())
                 .isEqualTo("Spring Boot 실전 입문");

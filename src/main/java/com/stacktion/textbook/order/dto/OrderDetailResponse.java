@@ -14,6 +14,7 @@ public record OrderDetailResponse(
 ) {
 
     public record Item(
+            Long orderItemId,
             Long bookId,
             String title,
             int quantity,
@@ -24,6 +25,7 @@ public record OrderDetailResponse(
     public static OrderDetailResponse from(Order order) {
         List<Item> items = order.getOrderItems().stream()
                 .map(item -> new Item(
+                        item.getId(),
                         item.getBook().getId(),
                         item.getBook().getTitle(),
                         item.getQuantity(),
