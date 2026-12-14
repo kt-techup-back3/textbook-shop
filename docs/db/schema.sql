@@ -104,12 +104,13 @@ CREATE TABLE cart_items (
 
 -- 주문
 CREATE TABLE orders (
-    order_id    BIGINT      NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '주문 ID',
-    member_id   BIGINT      NOT NULL COMMENT '회원 ID',
-    status      VARCHAR(20) NOT NULL DEFAULT 'PENDING_PAYMENT' COMMENT '주문 상태 (PENDING_PAYMENT, PAID, CANCELLED)',
-    total_price BIGINT      NOT NULL CHECK (total_price >= 0) COMMENT '총 금액',
-    created_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '주문 일시',
-    updated_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '상태 변경 일시',
+    order_id       BIGINT       NOT NULL PRIMARY KEY AUTO_INCREMENT COMMENT '주문 ID',
+    member_id      BIGINT       NOT NULL COMMENT '회원 ID',
+    status         VARCHAR(20)  NOT NULL DEFAULT 'PENDING_PAYMENT' COMMENT '주문 상태 (PENDING_PAYMENT, PAID, CANCELLED)',
+    total_price    BIGINT       NOT NULL CHECK (total_price >= 0) COMMENT '총 금액',
+    cancel_reason  VARCHAR(200) COMMENT '주문 취소 사유',
+    created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '주문 일시',
+    updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '상태 변경 일시',
     CONSTRAINT fk_orders_member FOREIGN KEY (member_id) REFERENCES members (id)
 );
 
