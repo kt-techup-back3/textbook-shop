@@ -44,6 +44,7 @@ class OrderQueryControllerTest {
     private static final Long ADMIN_ID = 2L;
     private static final Long ORDER_ID = 10L;
     private static final Long BOOK_ID = 21L;
+    private static final Long ORDER_ITEM_ID = 31L;
 
     private static final LocalDateTime CREATED_AT =
             LocalDateTime.of(2026, 12, 10, 10, 30);
@@ -106,6 +107,7 @@ class OrderQueryControllerTest {
                 CREATED_AT,
                 List.of(
                         new OrderDetailResponse.Item(
+                                ORDER_ITEM_ID,
                                 BOOK_ID,
                                 "Spring Boot 실전 입문",
                                 2,
@@ -445,6 +447,8 @@ class OrderQueryControllerTest {
                         .value(CREATED_AT_JSON))
                 .andExpect(jsonPath("$.data.items.length()")
                         .value(1))
+                .andExpect(jsonPath("$.data.items[0].orderItemId")
+                        .value(ORDER_ITEM_ID.intValue()))
                 .andExpect(jsonPath("$.data.items[0].bookId")
                         .value(BOOK_ID.intValue()))
                 .andExpect(jsonPath("$.data.items[0].title")
