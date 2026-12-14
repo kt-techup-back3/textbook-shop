@@ -1,8 +1,10 @@
 package com.stacktion.textbook.book.controller;
 
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,8 +33,12 @@ class AdminBookStockControllerTest {
 
     private static final String STOCK_URL = "/api/admin/books/21/stock";
 
-    private static final String VALID_REQUEST = """
+    private static final String VALID_ADD_REQUEST = """
             { "addQuantity": 5 }
+            """;
+
+    private static final String VALID_UPDATE_REQUEST = """
+            { "stockQuantity": 5 }
             """;
 
     @Autowired
@@ -77,6 +83,21 @@ class AdminBookStockControllerTest {
         );
     }
 
+    // 관리자 교재 수정 요청
+    private ResultActions performUpdateStockRequest(String token, String body)
+            throws Exception {
+
+        return mockMvc.perform(
+                put(STOCK_URL)
+                        .header(
+                                "Authorization",
+                                "Bearer " + token
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body)
+        );
+    }
+
     // API 명세 기준 공통 오류 응답 검증
     private void assertErrorResponse(
             ResultActions result,
@@ -105,7 +126,7 @@ class AdminBookStockControllerTest {
                 .thenReturn(new BookStockAddResponse(21L, 15, Book.Status.ON_SALE));
 
         // when
-        ResultActions result = performStockRequest(createAdminToken(), VALID_REQUEST);
+        ResultActions result = performStockRequest(createAdminToken(), VALID_ADD_REQUEST);
 
         // then
         result.andExpect(status().isOk())
@@ -253,7 +274,7 @@ class AdminBookStockControllerTest {
         ResultActions result = mockMvc.perform(
                 patch(STOCK_URL)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(VALID_REQUEST)
+                            .content(VALID_ADD_REQUEST)
         );
         assertErrorResponse(
                 result,
@@ -269,7 +290,7 @@ class AdminBookStockControllerTest {
     @DisplayName("일반 회원이 교재 재고 추가 / 403 FORBIDDEN 반환")
     void rejectsUserRequest() throws Exception {
 
-        ResultActions result = performStockRequest(createUserToken(), VALID_REQUEST);
+        ResultActions result = performStockRequest(createUserToken(), VALID_ADD_REQUEST);
 
         assertErrorResponse(
                 result,
@@ -291,7 +312,7 @@ class AdminBookStockControllerTest {
                 .thenThrow(new CustomException(ErrorCode.BOOK_NOT_FOUND));
 
         // when
-        ResultActions result = performStockRequest(createAdminToken(), VALID_REQUEST);
+        ResultActions result = performStockRequest(createAdminToken(), VALID_ADD_REQUEST);
 
         // then
         assertErrorResponse(
@@ -312,7 +333,7 @@ class AdminBookStockControllerTest {
                 .thenThrow(new ObjectOptimisticLockingFailureException(Book.class, 21L));
 
         // when
-        ResultActions result = performStockRequest(createAdminToken(), VALID_REQUEST);
+        ResultActions result = performStockRequest(createAdminToken(), VALID_ADD_REQUEST);
 
         // then
         assertErrorResponse(
@@ -321,6 +342,132 @@ class AdminBookStockControllerTest {
                 "CONCURRENT_UPDATE",
                 "다른 요청과 동시에 수정되어 처리하지 못했습니다. 다시 시도해 주세요."
         );
+    }
+
+    // 12. 정상 재고 수정
+    @Test
+    @DisplayName("관리자가 재고를 수정 (양수) / 200, 변경된 재고 반환")
+    void updateStockSuccessfully() throws Exception {
+
+        // given
+        when(adminBookStockService.updateStock(21L, 5))
+                .thenReturn(new BookStockAddResponse(21L, 5, Book.Status.ON_SALE));
+
+        // when
+        ResultActions result = performUpdateStockRequest(createAdminToken(), """
+                { "stockQuantity": 5 }
+                """);
+
+        // then
+        result.andExpect(status().isOk())
+              .andExpect(jsonPath("$.success").value(true))
+              .andExpect(jsonPath("$.data.stockQuantity").value(5))
+              .andExpect(jsonPath("$.data.status").value("ON_SALE"));
+
+        verify(adminBookStockService).updateStock(21L, 5);
+    }
+
+    // 13. 정상 재고 수정 (0)
+    @Test
+    @DisplayName("관리자가 재고를 수정 (0) / 200, 변경된 재고 반환")
+    void updateZeroStockSuccessfully() throws Exception {
+
+        // given
+        when(adminBookStockService.updateStock(21L, 0))
+                .thenReturn(new BookStockAddResponse(21L, 0, Book.Status.SOLD_OUT));
+
+        // when
+        ResultActions result = performUpdateStockRequest(createAdminToken(), """
+                { "stockQuantity": 0 }
+                """);
+
+        // then
+        result.andExpect(status().isOk())
+              .andExpect(jsonPath("$.success").value(true))
+              .andExpect(jsonPath("$.data.bookId").value(21))
+              .andExpect(jsonPath("$.data.stockQuantity").value(0))
+              .andExpect(jsonPath("$.data.status").value("SOLD_OUT"));
+
+        verify(adminBookStockService).updateStock(21L, 0);
+    }
+
+
+    // 14. 비정상 재고 수정 (음수)
+    @Test
+    @DisplayName("비정상 재고 수정 (음수) / 400 INVALID_INPUT 반환")
+    void updateNegativeStock() throws Exception {
+
+        // when
+        ResultActions result = performUpdateStockRequest(createAdminToken(), """
+                { "stockQuantity": -1 }
+                """);
+
+        // then
+        assertErrorResponse(
+                result,
+                HttpStatus.BAD_REQUEST,
+                "INVALID_INPUT",
+                "stockQuantity: 재고는 음수가 될 수 없습니다."
+        );
+
+        verifyNoInteractions(adminBookStockService);
+    }
+
+    // 15. 수정할 재고에 값을 넣지 않음
+    @Test
+    @DisplayName("수정 수량 누락 / 400 INVALID_INPUT 반환")
+    void rejectsMissingQuantityOnUpdate() throws Exception {
+
+        // when
+        ResultActions result = performUpdateStockRequest(createAdminToken(), """
+                { }
+                """);
+
+        // then
+        assertErrorResponse(
+                result,
+                HttpStatus.BAD_REQUEST,
+                "INVALID_INPUT",
+                "stockQuantity: 변경할 수량은 필수입니다."
+        );
+
+        verifyNoInteractions(adminBookStockService);
+    }
+
+    // 16. 비로그인 수정 접근
+    @Test
+    @DisplayName("토큰 없이 교재 재고 수정 / 401 UNAUTHORIZED 반환")
+    void rejectsUnauthenticatedRequestOnUpdate() throws Exception {
+
+        ResultActions result = mockMvc.perform(
+                put(STOCK_URL)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(VALID_UPDATE_REQUEST)
+        );
+        assertErrorResponse(
+                result,
+                HttpStatus.UNAUTHORIZED,
+                "UNAUTHORIZED",
+                "로그인이 필요합니다.");
+
+        verifyNoInteractions(adminBookStockService);
+    }
+
+    // 17. 일반 회원 수정 접근
+    @Test
+    @DisplayName("일반 회원이 교재 재고 수정 / 403 FORBIDDEN 반환")
+    void rejectsUserRequestOnUpdate() throws Exception {
+
+        ResultActions result = performUpdateStockRequest(createUserToken(), VALID_UPDATE_REQUEST);
+
+        assertErrorResponse(
+                result,
+                HttpStatus.FORBIDDEN,
+                "FORBIDDEN",
+                "접근 권한이 없습니다."
+        );
+
+        verifyNoInteractions(adminBookStockService);
     }
 
 
