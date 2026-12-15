@@ -85,8 +85,10 @@ git push origin feature/내브랜치   # 퇴근 전: 올리기
 com.stacktion.textbook
  ├─ member   (controller / service / repository / dto / entity)
  ├─ book
+ ├─ course
  ├─ cart
  ├─ order
+ ├─ review
  └─ global   (response / exception / config / security)
 ```
 - **자기 도메인 폴더만** 수정해요.
@@ -102,7 +104,7 @@ com.stacktion.textbook
 | 클래스 | PascalCase | `CartService`, `OrderCreateRequest` |
 | 메서드·변수 | camelCase | `addToCart()`, `totalPrice` |
 | API 주소 | 소문자, 복수형 명사, 하이픈 | `/api/cart-items`, `/api/orders/{orderId}/cancel` |
-| DB 테이블·컬럼 | snake_case | `order_item`, `created_at` |
+| DB 테이블·컬럼 | snake_case | `order_items`, `created_at` |
 
 ---
 
@@ -114,7 +116,7 @@ AI(Claude, Gemini, ChatGPT 등)를 써도 좋아요. 대신 아래 두 가지를
 2. **내가 올린 코드는 내가 설명할 수 있어야** 해요. 발표 질의응답에서 직접 설명해야 해요.
 
 ### AI에게 질문할 때 맨 앞에 붙여 넣을 팀 규칙
-5명이 각자 AI를 써도 코드 모양이 같아지도록, 질문할 때마다 아래 글을 먼저 붙여 넣어요.
+4명이 각자 AI를 써도 코드 모양이 같아지도록, 질문할 때마다 아래 글을 먼저 붙여 넣어요.
 
 ```text
 [우리 팀 개발 규칙]
