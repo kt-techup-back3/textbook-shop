@@ -13,3 +13,10 @@ app:
   admin:
     email: admin@stacktion.com
     password: "여기에_관리자_비밀번호"
+
+# JWT 서명키: 각자 새로 만들어 넣어 주세요. 코드에는 기본값이 없어서, 이 설정이 없으면 서버가 켜지지 않아요.
+# 키 만들기 (PowerShell 한 줄):
+#   $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+# ⚠️ 만든 키는 GitHub·단톡방에 올리지 마세요.
+jwt:
+  secret: "각자 만든 키"
