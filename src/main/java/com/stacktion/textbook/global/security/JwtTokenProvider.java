@@ -17,8 +17,9 @@ import org.springframework.stereotype.Component;
 /**
  * JWT(로그인 출입증)를 만들고, 검사하고, 안에서 회원 정보를 꺼내는 클래스입니다.
  * - 토큰 안에는 회원 ID(subject), 이메일, 권한(role)이 들어갑니다.
- * - 비밀키와 만료 시간은 application.yml의 jwt.secret / jwt.expiration-ms 로 바꿀 수 있어요.
- *   (설정이 없으면 아래 기본값을 사용: 개발용)
+ * - 서명키(jwt.secret)는 코드에 두지 않고 각자 PC의 application-local.yml 에 넣습니다. (GitHub에 올라가지 않음)
+ *   키가 없으면 서버가 켜지지 않으니, application-local.yml.example 을 참고해 꼭 넣어 주세요.
+ * - 만료 시간은 jwt.expiration-ms 로 바꿀 수 있어요. (기본 1시간)
  */
 @Component
 public class JwtTokenProvider {
@@ -27,7 +28,7 @@ public class JwtTokenProvider {
     private final long expirationMs;
 
     public JwtTokenProvider(
-            @Value("${jwt.secret:kgZOrCFeyRXS9JmrtCrR9Zq/+UjMnPENF1zMbVg7Qq/SDTjltVUqk6x1LddC6h4U}") String secret,
+            @Value("${jwt.secret}") String secret,
             @Value("${jwt.expiration-ms:3600000}") long expirationMs) {   // 기본 1시간
         this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
         this.expirationMs = expirationMs;

@@ -10,3 +10,7 @@ spring:
     hibernate:
       ddl-auto: create-drop
     show-sql: true
+
+# 테스트 전용 JWT 키 (테스트·CI에서만 사용, 실제 서버에서는 사용 금지)
+jwt:
+  secret: "c3RhY2t0aW9uLXRlc3Qtb25seS1qd3Qta2V5LW5vdC1mb3ItcHJvZHVjdGlvbi11c2U="
