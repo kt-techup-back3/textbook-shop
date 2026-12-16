@@ -26,7 +26,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 /**
  * 재고 동시성 테스트: 여러 명이 "동시에" 주문해도 재고가 정확한지 확인합니다.
- * 🔒 비관적 락 vs 📝 낙관적 락 결과와 걸린 시간을 비교해요.
+ * 🔒 비관적 락 vs 📝 낙관적 락 vs ⚡ 조건부 UPDATE 결과와 걸린 시간을 비교해요.
  *
  * ⚠️ 여기엔 @Transactional을 붙이지 않아요.
  *    진짜 여러 스레드가 각자 트랜잭션으로 DB에 접근해야 락이 제대로 시험되기 때문이에요.
@@ -200,5 +200,38 @@ class OrderConcurrencyTest {
         assertThat(r.outOfStock()).isEqualTo(50);
         assertThat(r.otherError()).isZero();
         assertThat(reloadBook().getStockQuantity()).isZero();
+    }
+
+    // ===================== ⚡ 조건부 UPDATE =====================
+
+    @Test
+    @DisplayName("⚡ 조건부 UPDATE: 재고 100개를 100명이 동시에 → 100명 성공, 재고 0, SOLD_OUT")
+    void conditional_hundredStock() throws InterruptedException {
+        prepare(100, 100);
+
+        Result r = orderAtTheSameTime(orderService::createOrderWithConditionalUpdate);
+        print("조건부 UPDATE (재고 100)", r);
+
+        Book book = reloadBook();
+        assertThat(r.success()).isEqualTo(100);
+        assertThat(r.otherError()).isZero();
+        assertThat(book.getStockQuantity()).isZero();
+        assertThat(book.getStatus()).isEqualTo(Book.Status.SOLD_OUT);
+    }
+
+    @Test
+    @DisplayName("⚡ 조건부 UPDATE: 재고 50개를 100명이 동시에 → 50명 성공, 50명 재고부족")
+    void conditional_fiftyStock() throws InterruptedException {
+        prepare(50, 100);
+
+        Result r = orderAtTheSameTime(orderService::createOrderWithConditionalUpdate);
+        print("조건부 UPDATE (재고 50)", r);
+
+        Book book = reloadBook();
+        assertThat(r.success()).isEqualTo(50);
+        assertThat(r.outOfStock()).isEqualTo(50);
+        assertThat(r.otherError()).isZero();
+        assertThat(book.getStockQuantity()).isZero();
+        assertThat(book.getStatus()).isEqualTo(Book.Status.SOLD_OUT);
     }
 }
