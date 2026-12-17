@@ -67,14 +67,19 @@ class OrderLoadTest {
         void order(Long memberId, OrderCreateRequest request) throws Exception;
     }
 
+    /** 시간 묶음: 평균 / 95% / 최대 (ms) */
+    record Stat(double avg, long p95, long max) {
+    }
+
     /**
      * 결과 집계
      * - 성공 / 재고부족 / 그 밖의 에러
      * - 전체 걸린 시간, 처리량(초당 건수)
-     * - 한 사람이 기다린 시간: 평균 / 95% / 최대
+     * - 응답 시간: 요청을 넣은 순간 ~ 끝 (스레드를 기다리며 줄 선 시간 포함, 사용자가 느끼는 시간)
+     * - 처리 시간: 스레드가 일을 시작한 순간 ~ 끝 (줄 선 시간 제외, 락 대기 + DB 작업)
      */
     record Result(int success, int outOfStock, int otherError, long totalMillis,
-                  double perSecond, double avgMillis, long p95Millis, long maxMillis) {
+                  double perSecond, Stat response, Stat process) {
     }
 
     @AfterEach
@@ -113,13 +118,15 @@ class OrderLoadTest {
         AtomicInteger success = new AtomicInteger();
         AtomicInteger outOfStock = new AtomicInteger();
         AtomicInteger otherError = new AtomicInteger();
-        ConcurrentLinkedQueue<Long> eachMillis = new ConcurrentLinkedQueue<>();   // 한 사람씩 걸린 시간
+        ConcurrentLinkedQueue<Long> responseMillis = new ConcurrentLinkedQueue<>();   // 응답 시간 (줄 선 시간 포함)
+        ConcurrentLinkedQueue<Long> processMillis = new ConcurrentLinkedQueue<>();    // 처리 시간 (줄 선 시간 제외)
 
         long start = System.currentTimeMillis();
 
         for (Long memberId : memberIds) {
+            long submittedAt = System.nanoTime();   // 요청을 넣은 순간 (= 번호표 뽑은 순간)
             executor.submit(() -> {
-                long begin = System.nanoTime();
+                long begin = System.nanoTime();     // 스레드가 일을 시작한 순간 (= 창구에 앉은 순간)
                 try {
                     action.order(memberId,
                             new OrderCreateRequest(List.of(new OrderItemRequest(bookId, 1))));
@@ -135,7 +142,9 @@ class OrderLoadTest {
                         System.out.println("[부하-에러] " + e.getClass().getName() + " : " + e.getMessage());
                     }
                 } finally {
-                    eachMillis.add((System.nanoTime() - begin) / 1_000_000);
+                    long end = System.nanoTime();
+                    responseMillis.add((end - submittedAt) / 1_000_000);
+                    processMillis.add((end - begin) / 1_000_000);
                     done.countDown();
                 }
             });
@@ -146,16 +155,23 @@ class OrderLoadTest {
 
         long totalMillis = System.currentTimeMillis() - start;
 
-        // 한 사람씩 걸린 시간 정리: 평균 / 95% / 최대
-        List<Long> sorted = new ArrayList<>(eachMillis);
-        sorted.sort(null);
-        double avg = sorted.stream().mapToLong(Long::longValue).average().orElse(0);
-        long p95 = sorted.isEmpty() ? 0 : sorted.get((int) Math.ceil(sorted.size() * 0.95) - 1);
-        long max = sorted.isEmpty() ? 0 : sorted.get(sorted.size() - 1);
         double perSecond = totalMillis == 0 ? 0 : userCount * 1000.0 / totalMillis;
 
         return new Result(success.get(), outOfStock.get(), otherError.get(),
-                totalMillis, perSecond, avg, p95, max);
+                totalMillis, perSecond, toStat(responseMillis), toStat(processMillis));
+    }
+
+    /** 시간 목록 → 평균 / 95% / 최대 */
+    private Stat toStat(ConcurrentLinkedQueue<Long> millis) {
+        List<Long> sorted = new ArrayList<>(millis);
+        sorted.sort(null);
+        if (sorted.isEmpty()) {
+            return new Stat(0, 0, 0);
+        }
+        double avg = sorted.stream().mapToLong(Long::longValue).average().orElse(0);
+        long p95 = sorted.get((int) Math.ceil(sorted.size() * 0.95) - 1);
+        long max = sorted.get(sorted.size() - 1);
+        return new Stat(avg, p95, max);
     }
 
     private Book reloadBook() {
@@ -164,9 +180,11 @@ class OrderLoadTest {
 
     private void print(String title, Result r) {
         System.out.printf("[부하] %s → 성공=%d, 재고부족=%d, 기타에러=%d | 전체=%dms, 처리량=%.1f건/초"
-                        + " | 1인 대기: 평균=%.0fms, 95%%=%dms, 최대=%dms%n",
-                title, r.success(), r.outOfStock(), r.otherError(), r.totalMillis(),
-                r.perSecond(), r.avgMillis(), r.p95Millis(), r.maxMillis());
+                        + " | 응답(줄 포함): 평균=%.0fms, 95%%=%dms, 최대=%dms"
+                        + " | 처리(줄 제외): 평균=%.0fms, 95%%=%dms, 최대=%dms%n",
+                title, r.success(), r.outOfStock(), r.otherError(), r.totalMillis(), r.perSecond(),
+                r.response().avg(), r.response().p95(), r.response().max(),
+                r.process().avg(), r.process().p95(), r.process().max());
     }
 
     // ===================== 🏃 몸풀기 (결과 제외) =====================
