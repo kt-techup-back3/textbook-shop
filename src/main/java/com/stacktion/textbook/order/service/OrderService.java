@@ -1,6 +1,8 @@
 package com.stacktion.textbook.order.service;
 
 import com.stacktion.textbook.book.entity.Book;
+import com.stacktion.textbook.book.repository.BookRepository;
+import com.stacktion.textbook.book.repository.BookStockRepository;
 import com.stacktion.textbook.global.exception.CustomException;
 import com.stacktion.textbook.global.exception.ErrorCode;
 import com.stacktion.textbook.member.entity.Member;
@@ -26,6 +28,8 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final BookLockRepository bookLockRepository;
     private final MemberRepository memberRepository;
+    private final BookRepository bookRepository;
+    private final BookStockRepository bookStockRepository;
 
     /**
      * 주문 생성 - 🔒 비관적 락 (실제 API에서 사용)
@@ -44,6 +48,52 @@ public class OrderService {
     @Transactional
     public OrderResponse createOrderWithOptimisticLock(Long memberId, OrderCreateRequest request) {
         return placeOrder(memberId, request, bookLockRepository::findByIdWithOptimisticLock);
+    }
+
+    /**
+     * 주문 생성 - ⚡ 조건부 UPDATE (비교용)
+     * "판매 중이고 재고가 충분할 때만 줄여라"를 쿼리 한 번으로 처리해요.
+     * 읽고 → 확인하고 → 쓰는 틈이 없어서, 미리 잠그지 않아도 초과 판매가 생기지 않아요.
+     */
+    @Transactional
+    public OrderResponse createOrderWithConditionalUpdate(Long memberId, OrderCreateRequest request) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
+
+        // 같은 교재가 여러 줄이면 수량을 합치고, 교재 ID 순서로 처리해요. (데드락 방지)
+        Map<Long, Integer> quantities = new TreeMap<>();
+        for (OrderItemRequest item : request.items()) {
+            quantities.merge(item.bookId(), item.quantity(), Integer::sum);
+        }
+
+        Order order = Order.create(member);
+
+        for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
+            Long bookId = entry.getKey();
+            int quantity = entry.getValue();
+
+            // 1) 조건이 맞을 때만 재고 차감 (바뀐 줄 수: 1 = 성공, 0 = 실패)
+            int updated = bookStockRepository.decreaseStockIfEnough(
+                    bookId, quantity, Book.Status.ON_SALE, Book.Status.SOLD_OUT);
+
+            // 2) 실패했으면 이유를 확인해서 알맞은 에러를 던져요 (전체 주문은 롤백)
+            if (updated == 0) {
+                Book book = bookRepository.findById(bookId)
+                        .orElseThrow(() -> new CustomException(ErrorCode.BOOK_NOT_FOUND));
+                if (book.getStatus() == Book.Status.INACTIVE) {
+                    throw new CustomException(ErrorCode.BOOK_NOT_ON_SALE);   // 판매중지 → 409
+                }
+                throw new CustomException(ErrorCode.OUT_OF_STOCK);           // 재고 부족 → 409
+            }
+
+            // 3) 성공했으면 주문 상품에 담아요 (가격 등은 방금 줄인 최신 교재 정보로)
+            Book book = bookRepository.findById(bookId)
+                    .orElseThrow(() -> new CustomException(ErrorCode.BOOK_NOT_FOUND));
+            order.addItem(book, quantity);
+        }
+
+        orderRepository.save(order);
+        return OrderResponse.from(order);
     }
 
     /**
