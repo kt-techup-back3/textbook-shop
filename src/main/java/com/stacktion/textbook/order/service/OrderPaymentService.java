@@ -1,6 +1,7 @@
 package com.stacktion.textbook.order.service;
 
 import com.stacktion.textbook.book.entity.Book;
+import com.stacktion.textbook.book.repository.BookLockRepository;
 import com.stacktion.textbook.cart.service.CartService;
 import com.stacktion.textbook.global.exception.CustomException;
 import com.stacktion.textbook.global.exception.ErrorCode;
@@ -8,7 +9,6 @@ import com.stacktion.textbook.order.dto.OrderResponse;
 import com.stacktion.textbook.order.entity.Order;
 import com.stacktion.textbook.order.entity.OrderItem;
 import com.stacktion.textbook.order.entity.OrderStatus;
-import com.stacktion.textbook.order.repository.BookLockRepository;
 import com.stacktion.textbook.order.repository.OrderLockRepository;
 import java.util.ArrayList;
 import java.util.Comparator;
