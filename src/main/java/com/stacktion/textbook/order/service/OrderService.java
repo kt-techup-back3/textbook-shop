@@ -1,6 +1,7 @@
 package com.stacktion.textbook.order.service;
 
 import com.stacktion.textbook.book.entity.Book;
+import com.stacktion.textbook.book.repository.BookLockRepository;
 import com.stacktion.textbook.book.repository.BookRepository;
 import com.stacktion.textbook.book.repository.BookStockRepository;
 import com.stacktion.textbook.global.exception.CustomException;
@@ -11,7 +12,6 @@ import com.stacktion.textbook.order.dto.OrderCreateRequest;
 import com.stacktion.textbook.order.dto.OrderItemRequest;
 import com.stacktion.textbook.order.dto.OrderResponse;
 import com.stacktion.textbook.order.entity.Order;
-import com.stacktion.textbook.order.repository.BookLockRepository;
 import com.stacktion.textbook.order.repository.OrderRepository;
 import java.util.Map;
 import java.util.Optional;

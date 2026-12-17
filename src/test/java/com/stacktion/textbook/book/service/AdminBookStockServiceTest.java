@@ -20,10 +20,10 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import com.stacktion.textbook.book.entity.Book;
 import com.stacktion.textbook.book.entity.Book.Status;
+import com.stacktion.textbook.book.repository.BookLockRepository;
 import com.stacktion.textbook.book.repository.BookRepository;
 import com.stacktion.textbook.global.exception.CustomException;
 import com.stacktion.textbook.global.exception.ErrorCode;
-import com.stacktion.textbook.order.repository.BookLockRepository;
 
 @ExtendWith(MockitoExtension.class)
 class AdminBookStockServiceTest {

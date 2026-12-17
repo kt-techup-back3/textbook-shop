@@ -5,10 +5,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.stacktion.textbook.book.dto.BookStockAddResponse;
 import com.stacktion.textbook.book.entity.Book;
+import com.stacktion.textbook.book.repository.BookLockRepository;
 import com.stacktion.textbook.book.repository.BookRepository;
 import com.stacktion.textbook.global.exception.CustomException;
 import com.stacktion.textbook.global.exception.ErrorCode;
-import com.stacktion.textbook.order.repository.BookLockRepository;
 
 import lombok.RequiredArgsConstructor;
 
