@@ -9,11 +9,13 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -24,6 +26,7 @@ import com.stacktion.textbook.book.repository.BookRepository;
 import com.stacktion.textbook.cart.dto.CartAddRequest;
 import com.stacktion.textbook.cart.dto.CartItemResponse;
 import com.stacktion.textbook.cart.dto.CartResponse;
+import com.stacktion.textbook.cart.dto.CartSummaryResponse;
 import com.stacktion.textbook.cart.entity.Cart;
 import com.stacktion.textbook.cart.entity.CartItem;
 import com.stacktion.textbook.cart.repository.CartItemRepository;
@@ -583,5 +586,301 @@ class CartServiceTest {
         cartService.clearCartItemsAfterPayment(1L, List.of(10L));
 
         verify(cartItemRepository, never()).deleteAll(any());
+    }
+
+    // =====================================================================
+    // 서버 검증 강화
+    //   - 수량 합계가 int 범위를 넘쳐 음수가 되는 경우
+    //   - 교재 ID 가 비어 있는 경우
+    //   - 선택 삭제 / 결제 진행에 빈 목록, null, 중복 ID 가 들어오는 경우
+    // =====================================================================
+
+    @Test
+    @DisplayName("검증: 이미 담긴 수량 + 아주 큰 수량이 int 를 넘쳐도 막는다 (400 INVALID_INPUT), 수량은 그대로")
+    void addCartItem_quantityOverflow() {
+        Member member = createMember(1L);
+        Book book = createBook(10L, 20000, 5, Book.Status.ON_SALE);   // 재고 5권
+        Cart cart = createCart(100L, member);
+        CartItem cartItem = createCartItem(500L, cart, book, 1);      // 이미 1권
+
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(cartItem));
+
+        // 1 + Integer.MAX_VALUE 를 int 로 더하면 음수가 되어 검사를 통과해 버린다
+        assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, Integer.MAX_VALUE)))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+        assertThat(cartItem.getQuantity()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("검증: 교재 ID 가 비어 있으면 400 INVALID_INPUT, DB 조회도 하지 않는다")
+    void addCartItem_nullBookId() {
+        assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(null, 1)))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+        verify(bookRepository, never()).findById(any());
+    }
+
+    @Test
+    @DisplayName("검증: 선택 삭제에 빈 목록이 오면 400 INVALID_INPUT")
+    void deleteCartItems_empty() {
+        assertThatThrownBy(() -> cartService.deleteCartItems(1L, List.of()))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+        verify(cartItemRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    @DisplayName("검증: 선택 삭제에 비어 있는(null) ID 가 섞이면 400, 아무것도 지우지 않는다")
+    void deleteCartItems_nullId() {
+        List<Long> ids = new ArrayList<>();
+        ids.add(500L);
+        ids.add(null);
+
+        assertThatThrownBy(() -> cartService.deleteCartItems(1L, ids))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+        verify(cartItemRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    @DisplayName("검증: 선택 삭제에 같은 ID 가 여러 번 오면 한 번만 지운다")
+    void deleteCartItems_duplicateIds() {
+        Member member = createMember(1L);
+        Cart cart = createCart(100L, member);
+        CartItem item = createCartItem(500L, cart, createBook(10L, 20000, 5, Book.Status.ON_SALE), 1);
+
+        when(cartItemRepository.findById(500L)).thenReturn(Optional.of(item));
+
+        cartService.deleteCartItems(1L, List.of(500L, 500L));
+
+        verify(cartItemRepository).deleteAll(List.of(item));
+    }
+
+    @Test
+    @DisplayName("검증: 결제 진행에 같은 ID 가 여러 번 와도 404 가 아니라 한 번만 처리한다")
+    void prepareCheckout_duplicateIds() {
+        Member member = createMember(1L);
+        Cart cart = createCart(100L, member);
+        CartItem item = createCartItem(500L, cart, createBook(10L, 20000, 5, Book.Status.ON_SALE), 2);
+
+        // DB 는 중복 ID 를 보내도 항목을 1개만 돌려준다
+        when(cartItemRepository.findAllById(List.of(500L))).thenReturn(List.of(item));
+
+        List<CartItemResponse> result = cartService.prepareCheckout(1L, List.of(500L, 500L));
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getCartItemId()).isEqualTo(500L);
+    }
+
+    @Test
+    @DisplayName("검증: 결제 진행에 비어 있는(null) ID 가 섞이면 400, DB 조회도 하지 않는다")
+    void prepareCheckout_nullId() {
+        List<Long> ids = new ArrayList<>();
+        ids.add(null);
+
+        assertThatThrownBy(() -> cartService.prepareCheckout(1L, ids))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+        verify(cartItemRepository, never()).findAllById(any());
+    }
+
+    // =====================================================================
+    // 교재당 최대 수량 (10권)
+    // =====================================================================
+
+    @Test
+    @DisplayName("최대 수량: 처음 담을 때 11권이면 400 INVALID_INPUT, 저장 안 함")
+    void addCartItem_newBook_overLimit() {
+        Member member = createMember(1L);
+        Book book = createBook(10L, 20000, 50, Book.Status.ON_SALE);   // 재고는 충분
+        Cart cart = createCart(100L, member);
+
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, 11)))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+        verify(cartItemRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("최대 수량: 처음 담을 때 정확히 10권은 담긴다")
+    void addCartItem_newBook_exactLimit() {
+        Member member = createMember(1L);
+        Book book = createBook(10L, 20000, 50, Book.Status.ON_SALE);
+        Cart cart = createCart(100L, member);
+        CartItem saved = createCartItem(500L, cart, book, 10);
+
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+        when(cartItemRepository.save(any(CartItem.class))).thenReturn(saved);
+
+        assertThat(cartService.addCartItem(1L, createAddRequest(10L, 10))).isEqualTo(500L);
+    }
+
+    @Test
+    @DisplayName("최대 수량: 이미 8권 + 3권 = 11권이면 400, 수량은 그대로")
+    void addCartItem_sumOverLimit() {
+        Member member = createMember(1L);
+        Book book = createBook(10L, 20000, 50, Book.Status.ON_SALE);
+        Cart cart = createCart(100L, member);
+        CartItem cartItem = createCartItem(500L, cart, book, 8);
+
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(cartItem));
+
+        assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, 3)))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+        assertThat(cartItem.getQuantity()).isEqualTo(8);
+    }
+
+    @Test
+    @DisplayName("최대 수량: 수량 변경으로 11권이면 400, DB 조회도 하지 않는다")
+    void updateItemQuantity_overLimit() {
+        assertThatThrownBy(() -> cartService.updateItemQuantity(1L, 500L, 11))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+        verify(cartItemRepository, never()).findById(any());
+    }
+
+    @Test
+    @DisplayName("최대 수량: 취소 후 다시 담기 - 새로 담는 수량이 10권을 넘으면 10권만 담는다")
+    void restoreCartItemsAfterCancel_newItem_capped() {
+        Member member = createMember(1L);
+        Book book = createBook(10L, 20000, 50, Book.Status.ON_SALE);   // 재고 50권
+        Cart cart = createCart(100L, member);
+
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
+        when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
+        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+
+        cartService.restoreCartItemsAfterCancel(1L, Map.of(10L, 15));
+
+        ArgumentCaptor<CartItem> captor = ArgumentCaptor.forClass(CartItem.class);
+        verify(cartItemRepository).save(captor.capture());
+        assertThat(captor.getValue().getQuantity()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("최대 수량: 취소 후 다시 담기 - 이미 7권 + 5권이면 10권까지만 채운다")
+    void restoreCartItemsAfterCancel_existingItem_capped() {
+        Member member = createMember(1L);
+        Book book = createBook(10L, 20000, 50, Book.Status.ON_SALE);
+        Cart cart = createCart(100L, member);
+        CartItem cartItem = createCartItem(500L, cart, book, 7);
+
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
+        when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
+        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(cartItem));
+
+        cartService.restoreCartItemsAfterCancel(1L, Map.of(10L, 5));
+
+        assertThat(cartItem.getQuantity()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("최대 수량: 취소 후 다시 담기 - 재고가 10권보다 적으면 재고만큼만 담는다")
+    void restoreCartItemsAfterCancel_stockSmallerThanLimit() {
+        Member member = createMember(1L);
+        Book book = createBook(10L, 20000, 3, Book.Status.ON_SALE);    // 재고 3권
+        Cart cart = createCart(100L, member);
+
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
+        when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
+        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+
+        cartService.restoreCartItemsAfterCancel(1L, Map.of(10L, 5));
+
+        ArgumentCaptor<CartItem> captor = ArgumentCaptor.forClass(CartItem.class);
+        verify(cartItemRepository).save(captor.capture());
+        assertThat(captor.getValue().getQuantity()).isEqualTo(3);
+    }
+
+    // =====================================================================
+    // 금액 요약
+    // =====================================================================
+
+    @Test
+    @DisplayName("금액 요약: 조회 응답에 구매 가능한 상품 기준 요약이 들어 있다 (결제 예정 = 상품 합계)")
+    void getCart_summary() {
+        Member member = createMember(1L);
+        Cart cart = createCart(100L, member);
+        CartItem onSale = createCartItem(500L, cart, createBook(10L, 20000, 5, Book.Status.ON_SALE), 2);
+        CartItem soldOut = createCartItem(501L, cart, createBook(11L, 30000, 0, Book.Status.SOLD_OUT), 1);
+
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findAllByCartId(100L)).thenReturn(List.of(onSale, soldOut));
+
+        CartSummaryResponse summary = cartService.getCart(1L).getSummary();
+
+        assertThat(summary.getItemCount()).isEqualTo(1);
+        assertThat(summary.getTotalProductPrice()).isEqualTo(40000);
+        assertThat(summary.getPaymentPrice()).isEqualTo(40000);
+    }
+
+    @Test
+    @DisplayName("금액 요약: 장바구니가 없으면 0원 요약")
+    void getCart_noCart_emptySummary() {
+        when(cartRepository.findByMemberId(1L)).thenReturn(Optional.empty());
+
+        CartSummaryResponse summary = cartService.getCart(1L).getSummary();
+
+        assertThat(summary.getItemCount()).isZero();
+        assertThat(summary.getPaymentPrice()).isZero();
+    }
+
+    @Test
+    @DisplayName("금액 요약: 선택한 항목만 계산하고, 구매할 수 없는 상품은 뺀다")
+    void getCartSummary_selectedOnly() {
+        Member member = createMember(1L);
+        Cart cart = createCart(100L, member);
+        CartItem item1 = createCartItem(500L, cart, createBook(10L, 20000, 5, Book.Status.ON_SALE), 2);
+        CartItem item2 = createCartItem(501L, cart, createBook(11L, 15000, 1, Book.Status.ON_SALE), 3);  // 재고 부족
+
+        when(cartItemRepository.findAllById(List.of(500L, 501L))).thenReturn(List.of(item1, item2));
+
+        CartSummaryResponse summary = cartService.getCartSummary(1L, List.of(500L, 501L, 500L));
+
+        assertThat(summary.getItemCount()).isEqualTo(1);
+        assertThat(summary.getTotalProductPrice()).isEqualTo(40000);
+        assertThat(summary.getPaymentPrice()).isEqualTo(40000);
+    }
+
+    @Test
+    @DisplayName("금액 요약: 아무것도 선택하지 않으면 DB 조회 없이 0원")
+    void getCartSummary_empty() {
+        CartSummaryResponse summary = cartService.getCartSummary(1L, List.of());
+
+        assertThat(summary.getPaymentPrice()).isZero();
+        verify(cartItemRepository, never()).findAllById(any());
+    }
+
+    @Test
+    @DisplayName("금액 요약: 남의 항목이 섞이면 403 FORBIDDEN")
+    void getCartSummary_otherMember() {
+        Member owner = createMember(1L);
+        Cart cart = createCart(100L, owner);
+        CartItem item = createCartItem(500L, cart, createBook(10L, 20000, 5, Book.Status.ON_SALE), 1);
+
+        when(cartItemRepository.findAllById(List.of(500L))).thenReturn(List.of(item));
+
+        assertThatThrownBy(() -> cartService.getCartSummary(2L, List.of(500L)))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.FORBIDDEN));
+    }
+
+    @Test
+    @DisplayName("금액 요약: 없는 항목이 섞이면 404 CART_ITEM_NOT_FOUND")
+    void getCartSummary_notFound() {
+        when(cartItemRepository.findAllById(List.of(999L))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> cartService.getCartSummary(1L, List.of(999L)))
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.CART_ITEM_NOT_FOUND));
     }
 }
