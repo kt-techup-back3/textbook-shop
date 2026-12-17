@@ -9,6 +9,11 @@ spring:
     username: root
     password: ${DB_PASSWORD:}   # 실제 비밀번호는 application-local.yml에 적어요
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # 락 대기 시간 제한: 재고 락을 최대 3초까지만 기다리고, 넘으면 실패해요 (MySQL 기본값은 50초)
+      # 500명 부하 테스트에서 실제 락 대기는 최대 약 1.5초라, 3초면 정상 상황에선 걸리지 않아요
+      # (MySQL 은 쿼리별 대기 시간 힌트(jakarta.persistence.lock.timeout)를 지원하지 않아서 연결 단위로 설정해요)
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 3
 
   jpa:
     open-in-view: false

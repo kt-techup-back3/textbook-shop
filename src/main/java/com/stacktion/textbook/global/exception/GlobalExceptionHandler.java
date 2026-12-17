@@ -7,6 +7,7 @@ import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -60,6 +61,17 @@ public class GlobalExceptionHandler {
         return toResponse(ErrorCode.CONCURRENT_UPDATE, ErrorCode.CONCURRENT_UPDATE.getMessage());
     }
     
+    /**
+     * 비관적 락 대기 실패: 주문이 몰려 정해진 시간(3초) 안에 재고 락을 잡지 못함, 또는 데드락
+     * (MySQL 락 대기 시간 초과는 CannotAcquireLockException 으로 오는데, 이 예외의 부모 클래스예요)
+     * → 500(서버 오류) 대신 409 + "다시 시도해 주세요" 로 알려줘요
+     */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<ApiResponse<ErrorDetail>> handlePessimisticLock(PessimisticLockingFailureException e) {
+        log.warn("비관적 락 대기 실패(시간 초과 또는 데드락): {}", e.getMessage());
+        return toResponse(ErrorCode.CONCURRENT_UPDATE, ErrorCode.CONCURRENT_UPDATE.getMessage());
+    }
+
     /** 존재하지 않는 URL 요청 */
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<ErrorDetail>> handleAbsentUrl(NoResourceFoundException e) {
