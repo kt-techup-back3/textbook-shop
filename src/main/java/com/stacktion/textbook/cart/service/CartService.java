@@ -1,8 +1,10 @@
 package com.stacktion.textbook.cart.service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +14,7 @@ import com.stacktion.textbook.book.repository.BookRepository;
 import com.stacktion.textbook.cart.dto.CartAddRequest;
 import com.stacktion.textbook.cart.dto.CartItemResponse;
 import com.stacktion.textbook.cart.dto.CartResponse;
+import com.stacktion.textbook.cart.dto.CartSummaryResponse;
 import com.stacktion.textbook.cart.entity.Cart;
 import com.stacktion.textbook.cart.entity.CartItem;
 import com.stacktion.textbook.cart.repository.CartItemRepository;
@@ -46,9 +49,12 @@ public class CartService {
     // =====================================================================
     @Transactional
     public Long addCartItem(Long memberId, CartAddRequest request) {
+        // (1) 교재 ID 는 꼭 있어야 하고, 수량은 1개 이상이어야 한다
+        //     (Controller 의 @Valid 가 먼저 막지만, 다른 곳에서 이 메서드를 직접 불러도 안전하게)
+        if (request == null || request.getBookId() == null) {
+            throw new CustomException(ErrorCode.INVALID_INPUT);
+        }
         int quantity = request.getQuantity();
-
-        // (1) 수량은 1개 이상이어야 한다
         if (quantity < 1) {
             throw new CustomException(ErrorCode.INVALID_INPUT);
         }
@@ -73,14 +79,18 @@ public class CartService {
 
         if (cartItem != null) {
             // (5-1) 이미 있으면 → 기존 수량 + 새 수량 으로 재고 확인 후 수량 증가
-            int newQuantity = cartItem.getQuantity() + quantity;
+            //       int 로 더하면 아주 큰 수량을 보냈을 때 음수로 넘쳐서 재고 검사를 통과해 버린다
+            //       → long 으로 더해서 재고와 비교한다
+            long newQuantity = (long) cartItem.getQuantity() + quantity;
+            checkQuantityLimit(newQuantity);
             checkBookCanBuy(book, newQuantity);
             cartItem.addQuantity(quantity);
             // @Transactional 덕분에 save() 를 안 해도 변경된 수량이 DB에 자동 반영된다 (변경 감지)
             return cartItem.getId();
         }
 
-        // (5-2) 없으면 → 재고 확인 후 새 항목 저장
+        // (5-2) 없으면 → 최대 수량·재고 확인 후 새 항목 저장
+        checkQuantityLimit(quantity);
         checkBookCanBuy(book, quantity);
         CartItem newCartItem = CartItem.createCartItem(cart, book, quantity);
         CartItem savedCartItem = cartItemRepository.save(newCartItem);
@@ -96,7 +106,7 @@ public class CartService {
         // (1) 내 장바구니 찾기
         Cart cart = cartRepository.findByMemberId(memberId).orElse(null);
         if (cart == null) {
-            return new CartResponse(null, new ArrayList<>(), 0);
+            return new CartResponse(null, new ArrayList<>(), 0, CartSummaryResponse.empty());
         }
 
         // (2) 장바구니에 담긴 항목들 가져오기
@@ -105,6 +115,7 @@ public class CartService {
         // (3) 엔티티 → 응답 DTO 로 바꾸면서 총 금액 계산
         List<CartItemResponse> items = new ArrayList<>();
         int totalCartPrice = 0;
+        int availableCount = 0;
 
         for (CartItem cartItem : cartItems) {
             CartItemResponse itemResponse = new CartItemResponse(cartItem);
@@ -112,10 +123,51 @@ public class CartService {
 
             if (itemResponse.isAvailable()) {
                 totalCartPrice += itemResponse.getTotalPrice();
+                availableCount++;
             }
         }
 
-        return new CartResponse(cart.getId(), items, totalCartPrice);
+        CartSummaryResponse summary = CartSummaryResponse.of(availableCount, totalCartPrice);
+        return new CartResponse(cart.getId(), items, totalCartPrice, summary);
+    }
+
+    // =====================================================================
+    // 2-1. 선택한 항목의 금액 요약
+    //    - 화면에서 체크한 항목만 계산한다 (체크를 바꿀 때마다 호출)
+    //    - 아무것도 선택하지 않으면 0원
+    //    - 없는 항목이 섞이면 404, 남의 항목이면 403, 비어 있는(null) ID 가 섞이면 400
+    //    - 구매할 수 없는 상품(품절·판매중지·재고부족)은 합계에서 뺀다
+    // =====================================================================
+    public CartSummaryResponse getCartSummary(Long memberId, List<Long> cartItemIds) {
+        // (1) 선택한 게 없으면 0원
+        if (cartItemIds == null || cartItemIds.isEmpty()) {
+            return CartSummaryResponse.empty();
+        }
+
+        // (2) 선택한 항목 가져오기 (중복 제거, 개수가 다르면 없는 항목이 섞여 있다는 뜻)
+        List<Long> ids = toDistinctIds(cartItemIds);
+        List<CartItem> cartItems = cartItemRepository.findAllById(ids);
+        if (cartItems.size() != ids.size()) {
+            throw new CustomException(ErrorCode.CART_ITEM_NOT_FOUND);
+        }
+
+        // (3) 내 항목인지 확인하면서 구매 가능한 상품만 더하기
+        int totalProductPrice = 0;
+        int itemCount = 0;
+        for (CartItem cartItem : cartItems) {
+            Long ownerId = cartItem.getCart().getMember().getId();
+            if (!ownerId.equals(memberId)) {
+                throw new CustomException(ErrorCode.FORBIDDEN);
+            }
+
+            CartItemResponse itemResponse = new CartItemResponse(cartItem);
+            if (itemResponse.isAvailable()) {
+                totalProductPrice += itemResponse.getTotalPrice();
+                itemCount++;
+            }
+        }
+
+        return CartSummaryResponse.of(itemCount, totalProductPrice);
     }
 
     // =====================================================================
@@ -124,10 +176,11 @@ public class CartService {
     // =====================================================================
     @Transactional
     public void updateItemQuantity(Long memberId, Long cartItemId, int quantity) {
-        // (1) 수량은 1개 이상이어야 한다
+        // (1) 수량은 1개 이상, 교재당 최대 수량 이하여야 한다
         if (quantity < 1) {
             throw new CustomException(ErrorCode.INVALID_INPUT);
         }
+        checkQuantityLimit(quantity);
 
         // (2) 내 장바구니 항목인지 확인
         CartItem cartItem = findMyCartItem(memberId, cartItemId);
@@ -151,12 +204,15 @@ public class CartService {
     // =====================================================================
     // 4-2. 선택한 장바구니 항목 여러 개 삭제
     //    - 하나라도 남의 항목이거나 없는 항목이면 아무것도 지우지 않는다
+    //    - 빈 목록이나 비어 있는 ID 가 섞이면 400, 같은 ID 가 여러 번 오면 한 번만 처리
     // =====================================================================
     @Transactional
     public void deleteCartItems(Long memberId, List<Long> cartItemIds) {
+        List<Long> ids = toDistinctIds(cartItemIds);
+
         // (1) 먼저 전부 검사만 한다
         List<CartItem> deleteTargets = new ArrayList<>();
-        for (Long cartItemId : cartItemIds) {
+        for (Long cartItemId : ids) {
             CartItem cartItem = findMyCartItem(memberId, cartItemId);
             deleteTargets.add(cartItem);
         }
@@ -196,19 +252,18 @@ public class CartService {
 
     // =====================================================================
     // 5. [장바구니 → 결제 진행] 선택한 항목을 결제해도 되는지 확인
-    //    - 선택한 항목이 하나도 없으면 400 (INVALID_INPUT)
+    //    - 선택한 항목이 하나도 없거나 비어 있는 ID 가 섞이면 400 (INVALID_INPUT)
+    //    - 같은 ID 가 여러 번 오면 한 번만 처리 (중복 때문에 404 가 나지 않게)
     //    - 없는 항목이 섞여 있으면 404, 남의 항목이면 403
     //    - 결제 직전에 판매 중인지, 재고가 충분한지 다시 확인
     // =====================================================================
     public List<CartItemResponse> prepareCheckout(Long memberId, List<Long> cartItemIds) {
-        // (1) 선택한 항목이 없으면 에러
-        if (cartItemIds == null || cartItemIds.isEmpty()) {
-            throw new CustomException(ErrorCode.INVALID_INPUT);
-        }
+        // (1) 선택한 항목 목록 확인 (빈 목록·null 이면 에러, 중복은 제거)
+        List<Long> ids = toDistinctIds(cartItemIds);
 
         // (2) 선택한 항목 한 번에 가져오기. 개수가 다르면 없는 항목이 섞여 있다는 뜻
-        List<CartItem> cartItems = cartItemRepository.findAllById(cartItemIds);
-        if (cartItems.size() != cartItemIds.size()) {
+        List<CartItem> cartItems = cartItemRepository.findAllById(ids);
+        if (cartItems.size() != ids.size()) {
             throw new CustomException(ErrorCode.CART_ITEM_NOT_FOUND);
         }
 
@@ -288,7 +343,8 @@ public class CartService {
     // =====================================================================
     // 7. [결제 취소 연동] 결제완료 주문을 취소하면 교재를 장바구니에 다시 담기
     //    - 주문 취소(OrderPaymentService.cancelOrder)가 부른다
-    //    - 이미 장바구니에 있는 교재면 수량을 더한다 (재고보다 많아지면 재고만큼만)
+    //    - 이미 장바구니에 있는 교재면 수량을 더한다
+    //      (재고나 교재당 최대 수량보다 많아지면 둘 중 작은 수만큼만)
     //    - 판매중이 아니거나 재고가 0인 교재는 건너뛴다
     //      → 담기에 실패해도 주문 취소(재고 복구)는 그대로 성공해야 하므로 에러를 내지 않는다
     // =====================================================================
@@ -318,17 +374,47 @@ public class CartService {
 
             CartItem cartItem = cartItemRepository.findByCartIdAndBookId(cart.getId(), book.getId())
                     .orElse(null);
+            // 다시 담을 수 있는 최대치 = 재고와 교재당 최대 수량 중 작은 값
+            int maxQuantity = Math.min(book.getStockQuantity(), CartItem.MAX_QUANTITY_PER_BOOK);
             if (cartItem != null) {
-                int newQuantity = Math.min(cartItem.getQuantity() + entry.getValue(), book.getStockQuantity());
-                cartItem.updateQuantity(newQuantity);
+                long sum = (long) cartItem.getQuantity() + entry.getValue();
+                cartItem.updateQuantity((int) Math.min(sum, maxQuantity));
             } else {
-                int quantity = Math.min(entry.getValue(), book.getStockQuantity());
+                int quantity = Math.min(entry.getValue(), maxQuantity);
                 cartItemRepository.save(CartItem.createCartItem(cart, book, quantity));
             }
         }
     }
 
-    private void checkBookCanBuy(Book book, int quantity) {
+    // =====================================================================
+    // [공통] 요청으로 받은 장바구니 항목 ID 목록 정리
+    //    - 목록이 비었거나, 비어 있는(null) ID 가 섞이면 400 (INVALID_INPUT)
+    //    - 같은 ID 가 여러 번 오면 한 번만 남긴다 (보낸 순서는 유지)
+    // =====================================================================
+    private List<Long> toDistinctIds(List<Long> cartItemIds) {
+        if (cartItemIds == null || cartItemIds.isEmpty()) {
+            throw new CustomException(ErrorCode.INVALID_INPUT);
+        }
+        Set<Long> distinctIds = new LinkedHashSet<>();
+        for (Long id : cartItemIds) {
+            if (id == null) {
+                throw new CustomException(ErrorCode.INVALID_INPUT);
+            }
+            distinctIds.add(id);
+        }
+        return new ArrayList<>(distinctIds);
+    }
+
+    // =====================================================================
+    // [공통] 교재당 최대 수량(10권)을 넘으면 400 (INVALID_INPUT)
+    // =====================================================================
+    private void checkQuantityLimit(long quantity) {
+        if (quantity > CartItem.MAX_QUANTITY_PER_BOOK) {
+            throw new CustomException(ErrorCode.INVALID_INPUT);
+        }
+    }
+
+    private void checkBookCanBuy(Book book, long quantity) {
         if (book.getStatus() != Book.Status.ON_SALE) {
             throw new CustomException(ErrorCode.BOOK_NOT_ON_SALE);
         }

@@ -52,10 +52,8 @@
     }
     .btn-sm:hover { border-color: #0F8B8D; color: #0F8B8D; }
 
-    .shipping-banner {
-      background: #E6F4F4; color: #0F8B8D; padding: 12px 18px; border-radius: 12px;
-      font-size: 13px; font-weight: bold; margin: 16px 0; display: flex; justify-content: space-between;
-    }
+    #cartListContainer { margin-top: 16px; }
+    .qty-box button:disabled { color: #ccc; cursor: not-allowed; }
 
     /* ===== 상품 한 줄 ===== */
     .item-card {
@@ -162,10 +160,6 @@
           <button type="button" class="btn-sm" onclick="deleteUnavailable()">품절/판매종료상품 전체삭제</button>
         </div>
       </div>
-      <div class="shipping-banner">
-        <span>🚚 모든 교재 배송비 무료</span>
-        <span id="shippingDiffText"></span>
-      </div>
       <div id="cartListContainer"></div>
 
       <!-- 개발용: 토큰 직접 넣기 / 테스트 담기 (주소 뒤에 ?dev 를 붙였을 때만 보임) -->
@@ -183,9 +177,8 @@
     </div>
     <aside class="summary-card">
       <div class="summary-title">주문 예상 금액</div>
-      <div class="summary-row"><span>총 상품 가격</span><strong id="summaryProductPrice">0원</strong></div>
-      <div class="summary-row"><span>배송비</span><strong id="summaryShippingPrice">무료</strong></div>
-      <div class="summary-total"><span>총 주문 예상 금액</span><strong id="summaryFinalPrice">0원</strong></div>
+      <div class="summary-row"><span>상품 합계</span><strong id="summaryProductPrice">0원</strong></div>
+      <div class="summary-total"><span>결제 예정 금액</span><strong id="summaryFinalPrice">0원</strong></div>
       <button type="button" class="btn-checkout" id="checkoutBtn" onclick="checkoutSelected()">총 0개 상품 구매하기</button>
     </aside>
   </main>
@@ -193,6 +186,8 @@
     var DEFAULT_COVERS = ['/images/image_stacktion1.jpg', '/images/image_stacktion2.jpg', '/images/image_stacktion3.jpg'];
     var cartItems = [];
     var selectedIds = {};
+    var MAX_QTY = 10;          // 장바구니 교재당 최대 수량 (서버 CartItem.MAX_QUANTITY_PER_BOOK 과 같게)
+    var summaryRequestNo = 0;  // 체크를 빠르게 바꿀 때 늦게 온 옛날 응답은 버리기 위한 번호
 
     var TOKEN_KEY = 'stacktion_jwt';
 
@@ -275,6 +270,7 @@
 
     function updateQty(id, qty) {
       if (qty < 1) return;
+      if (qty > MAX_QTY) { alert('장바구니에는 교재당 최대 ' + MAX_QTY + '권까지 담을 수 있어요.'); return; }
       fetch('/api/cart-items/' + id, {
         method: 'PATCH',
         headers: getHeaders(),
@@ -402,7 +398,7 @@
           + '<div class="qty-row"><div class="qty-box">'
           + '<button type="button" onclick="updateQty(' + it.cartItemId + ',' + (qty - 1) + ')">-</button>'
           + '<span>' + qty + '</span>'
-          + '<button type="button" onclick="updateQty(' + it.cartItemId + ',' + (qty + 1) + ')">+</button>'
+          + '<button type="button" onclick="updateQty(' + it.cartItemId + ',' + (qty + 1) + ')"' + (qty >= MAX_QTY ? ' disabled title="교재당 최대 ' + MAX_QTY + '권"' : '') + '>+</button>'
           + '</div><div class="item-subtotal">' + (price * qty).toLocaleString() + '원</div></div></div>'
           + '<button type="button" class="btn-del-one" onclick="deleteOne(' + it.cartItemId + ')">✕</button></div>';
       }
@@ -415,14 +411,29 @@
       document.getElementById('selectedCountText').innerText = cnt;
       document.getElementById('totalCountText').innerText = cartItems.length;
       document.getElementById('checkAll').checked = cartItems.length > 0 && cnt === cartItems.length;
-      var sum = 0;
-      for (var i = 0; i < cartItems.length; i++) {
-        if (selectedIds[cartItems[i].cartItemId]) sum += (cartItems[i].price || 0) * (cartItems[i].quantity || 1);
-      }
-      document.getElementById('summaryProductPrice').innerText = sum.toLocaleString() + '원';
-      document.getElementById('summaryFinalPrice').innerText = sum.toLocaleString() + '원';
       document.getElementById('checkoutBtn').innerText = '총 ' + cnt + '개 상품 구매하기';
-      document.getElementById('shippingDiffText').innerText = sum === 0 ? '상품을 선택해 주세요' : '';
+      loadSummary(getSelectedList());
+    }
+
+    // 금액 요약은 서버가 계산한 값을 쓴다 (GET /api/cart-items/summary?cartItemIds=1,2)
+    //  - 구매할 수 없는 상품은 서버가 빼고 계산한다
+    function loadSummary(ids) {
+      var myNo = ++summaryRequestNo;
+      if (ids.length === 0) { showSummary({ totalProductPrice: 0, paymentPrice: 0 }); return; }
+      var q = ids.map(function (id) { return 'cartItemIds=' + id; }).join('&');
+      fetch('/api/cart-items/summary?' + q, { headers: getHeaders() })
+        .then(handle)
+        .then(function (json) {
+          if (myNo !== summaryRequestNo) return;   // 그 사이에 체크가 또 바뀌었으면 무시
+          if (!json.success) { alert(json.message || '금액 계산 실패'); return; }
+          showSummary(json.data);
+        })
+        .catch(function () {});
+    }
+
+    function showSummary(summary) {
+      document.getElementById('summaryProductPrice').innerText = (summary.totalProductPrice || 0).toLocaleString() + '원';
+      document.getElementById('summaryFinalPrice').innerText = (summary.paymentPrice || 0).toLocaleString() + '원';
     }
   </script>
 </body>

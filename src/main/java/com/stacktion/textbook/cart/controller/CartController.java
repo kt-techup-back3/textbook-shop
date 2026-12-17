@@ -17,6 +17,7 @@ import com.stacktion.textbook.cart.dto.CartAddRequest;
 import com.stacktion.textbook.cart.dto.CartItemResponse;
 import com.stacktion.textbook.cart.dto.CartQuantityUpdateRequest;
 import com.stacktion.textbook.cart.dto.CartResponse;
+import com.stacktion.textbook.cart.dto.CartSummaryResponse;
 import com.stacktion.textbook.cart.service.CartService;
 import com.stacktion.textbook.global.response.ApiResponse;
 
@@ -33,6 +34,7 @@ import lombok.RequiredArgsConstructor;
  *
  *   POST   /api/cart-items                 담기
  *   GET    /api/cart-items                 조회
+ *   GET    /api/cart-items/summary?cartItemIds=1,2  선택 항목 금액 요약
  *   PATCH  /api/cart-items/{cartItemId}    수량 변경
  *   DELETE /api/cart-items/{cartItemId}    1개 삭제
  *   DELETE /api/cart-items?cartItemIds=1,2 선택 삭제
@@ -64,6 +66,18 @@ public class CartController {
     public ApiResponse<CartResponse> getCart(@AuthenticationPrincipal Long memberId) {
         CartResponse cart = cartService.getCart(memberId);
         return ApiResponse.ok(cart);
+    }
+
+    // 2-1. 선택한 항목의 금액 요약 (?cartItemIds=1,2)
+    //    - 아무것도 안 보내면 0원
+    @Operation(summary = "선택 항목 금액 요약",
+            description = "체크한 장바구니 항목의 상품 합계와 결제 예정 금액을 계산합니다. "
+                    + "구매할 수 없는 상품은 빠지고, 배송비는 무료입니다. (?cartItemIds=1,2)")
+    @GetMapping("/summary")
+    public ApiResponse<CartSummaryResponse> getCartSummary(
+            @AuthenticationPrincipal Long memberId,
+            @RequestParam(value = "cartItemIds", required = false) List<Long> cartItemIds) {
+        return ApiResponse.ok(cartService.getCartSummary(memberId, cartItemIds));
     }
 
     // 3. 장바구니 수량 변경
