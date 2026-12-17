@@ -61,9 +61,10 @@ dependencies {
 }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags 'load'   // 부하 테스트(@Tag("load"))는 오래 걸려서 CI에서 제외, 이클립스에서 직접 실행
+    }
 }
-
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
