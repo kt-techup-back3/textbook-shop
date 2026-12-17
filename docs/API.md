@@ -70,9 +70,10 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 
 | 기능&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Method | URL | 로그인&nbsp;&nbsp;&nbsp; | 보내는 값 | 돌려받는 값 | 에러 | 담당&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 | --- | --- | --- | :---: | --- | --- | --- | :---: |
-| 장바구니 조회 | GET | `/api/cart-items` | O | 없음 | cartId, items, totalCartPrice | 401 UNAUTHORIZED | 박제민 |
-| 상품 담기 | POST | `/api/cart-items` | O | bookId, quantity | cartItemId | 400 INVALID_INPUT, 401 UNAUTHORIZED, 404 MEMBER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 BOOK_NOT_ON_SALE, 409 OUT_OF_STOCK | 박제민 |
-| 수량 변경 | PATCH | `/api/cart-items/{cartItemId}` | O | cartItemId, quantity | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND, 409 OUT_OF_STOCK, 409 BOOK_NOT_ON_SALE | 박제민 |
+| 장바구니 조회 | GET | `/api/cart-items` | O | 없음 | cartId, items, totalCartPrice, summary (itemCount, totalProductPrice, paymentPrice) | 401 UNAUTHORIZED | 박제민 |
+| 금액 요약 | GET | `/api/cart-items/summary` | O | cartItemIds (쿼리 `?cartItemIds=1,2`, 없으면 0원) | itemCount, totalProductPrice, paymentPrice | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND | 박제민 |
+| 상품 담기 | POST | `/api/cart-items` | O | bookId, quantity (1~10) | cartItemId | 400 INVALID_INPUT, 400 CART_QUANTITY_EXCEEDED, 401 UNAUTHORIZED, 404 MEMBER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 BOOK_NOT_ON_SALE, 409 OUT_OF_STOCK | 박제민 |
+| 수량 변경 | PATCH | `/api/cart-items/{cartItemId}` | O | cartItemId, quantity (1~10) | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND, 409 OUT_OF_STOCK, 409 BOOK_NOT_ON_SALE | 박제민 |
 | 개별 삭제 | DELETE | `/api/cart-items/{cartItemId}` | O | cartItemId | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND | 박제민 |
 | 선택 삭제 | DELETE | `/api/cart-items` | O | cartItemIds | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND | 박제민 |
 | 품절·판매종료 삭제 | DELETE | `/api/cart-items/unavailable` | O | 없음 | 없음 (성공 메시지) | 401 UNAUTHORIZED | 박제민 |
@@ -114,6 +115,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 | :---: | --- | --- |
 | 400 | INVALID_INPUT | 입력값이 올바르지 않습니다. |
 | 400 | INVALID_STOCK_STATUS | 재고와 판매 상태가 일치하지 않습니다. |
+| 400 | CART_QUANTITY_EXCEEDED | 장바구니에는 교재당 최대 10권까지 담을 수 있습니다. |
 | 401 | UNAUTHORIZED | 로그인이 필요합니다. |
 | 401 | LOGIN_FAILED | 이메일 또는 비밀번호가 올바르지 않습니다. |
 | 402 | PAYMENT_FAILED | 결제에 실패했습니다. |
