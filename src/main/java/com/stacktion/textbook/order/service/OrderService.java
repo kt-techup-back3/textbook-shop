@@ -31,6 +31,10 @@ public class OrderService {
     private final BookRepository bookRepository;
     private final BookStockRepository bookStockRepository;
 
+    // 교재 한 종류당 한 번에 주문할 수 있는 최대 수량 (장바구니 CartItem.MAX_QUANTITY_PER_BOOK 과 같은 기준)
+    // cart 패키지를 직접 참조하지 않는 이유: 나중에 장바구니 → 주문 연결이 생기면 도메인 순환(ARCH-05)이 생길 수 있어서예요.
+    static final int MAX_QUANTITY_PER_BOOK = 10;
+
     /**
      * 주문 생성 - 🔒 비관적 락 (실제 API에서 사용)
      * 재고를 읽는 순간 잠가서, 다른 주문은 줄 서서 기다려요.
@@ -61,10 +65,7 @@ public class OrderService {
                 .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
 
         // 같은 교재가 여러 줄이면 수량을 합치고, 교재 ID 순서로 처리해요. (데드락 방지)
-        Map<Long, Integer> quantities = new TreeMap<>();
-        for (OrderItemRequest item : request.items()) {
-            quantities.merge(item.bookId(), item.quantity(), Integer::sum);
-        }
+        Map<Long, Integer> quantities = mergeQuantities(request);
 
         Order order = Order.create(member);
 
@@ -106,10 +107,7 @@ public class OrderService {
                 .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
 
         // 같은 교재가 여러 줄이면 수량을 합치고, 교재 ID 순서로 정렬해요. (데드락 방지)
-        Map<Long, Integer> quantities = new TreeMap<>();
-        for (OrderItemRequest item : request.items()) {
-            quantities.merge(item.bookId(), item.quantity(), Integer::sum);
-        }
+        Map<Long, Integer> quantities = mergeQuantities(request);
 
         Order order = Order.create(member);
 
@@ -133,5 +131,29 @@ public class OrderService {
 
         orderRepository.save(order);
         return OrderResponse.from(order);
+    }
+
+    /**
+     * 같은 교재가 여러 줄이면 수량을 합치고, 교재 ID 순서로 정렬해요. (데드락 방지)
+     * 합친 수량이 교재당 10권을 넘으면 400 (CART_QUANTITY_EXCEEDED)
+     * 예) 같은 교재를 6권 + 5권 두 줄로 보내도 합계 11권이라 막혀요.
+     * 예) 아주 큰 수량 두 줄(int 최댓값 + int 최댓값)도 합치기 전에 막혀요. (넘쳐서 음수가 되는 것 방지)
+     */
+    private Map<Long, Integer> mergeQuantities(OrderCreateRequest request) {
+        Map<Long, Integer> quantities = new TreeMap<>();
+        for (OrderItemRequest item : request.items()) {
+            // 한 줄씩 먼저 검사해요. 아주 큰 수량끼리 더하면 int 범위를 넘쳐 음수가 될 수 있어서예요.
+            if (item.quantity() > MAX_QUANTITY_PER_BOOK) {
+                throw new CustomException(ErrorCode.CART_QUANTITY_EXCEEDED);
+            }
+            quantities.merge(item.bookId(), item.quantity(), Integer::sum);
+        }
+        // 합친 뒤에도 검사해요. (예: 6권 + 5권 = 11권)
+        for (int quantity : quantities.values()) {
+            if (quantity > MAX_QUANTITY_PER_BOOK) {
+                throw new CustomException(ErrorCode.CART_QUANTITY_EXCEEDED);
+            }
+        }
+        return quantities;
     }
 }

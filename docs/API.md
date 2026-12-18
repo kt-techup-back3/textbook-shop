@@ -85,7 +85,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 
 | 기능&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Method | URL | 로그인&nbsp;&nbsp;&nbsp; | 보내는 값 | 돌려받는 값 | 에러 | 담당&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 | --- | --- | --- | :---: | --- | --- | --- | :---: |
-| 주문 생성 | POST | `/api/orders` | O | items[{bookId, quantity}] | orderId, status, totalPrice, items[{bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 401 UNAUTHORIZED, 404 MEMBER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 BOOK_NOT_ON_SALE, 409 OUT_OF_STOCK | 진형민 |
+| 주문 생성 | POST | `/api/orders` | O | items[{bookId, quantity}] (같은 교재 합계 1~10) | orderId, status, totalPrice, items[{bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 400 CART_QUANTITY_EXCEEDED, 401 UNAUTHORIZED, 404 MEMBER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 BOOK_NOT_ON_SALE, 409 OUT_OF_STOCK | 진형민 |
 | 주문 목록 조회 | GET | `/api/orders` | O | page, size | content[{orderId, status, totalPrice, createdAt}], page, size, totalElements, totalPages | 400 INVALID_INPUT, 401 UNAUTHORIZED | 유하진 |
 | 주문 상세 조회 | GET | `/api/orders/{orderId}` | O | orderId | orderId, status, totalPrice, createdAt, items[{orderItemId, bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND | 유하진 |
 | 주문 결제 | POST | `/api/orders/{orderId}/payment` | O | orderId, amount | orderId, status, totalPrice, items[{bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 401 UNAUTHORIZED, 402 PAYMENT_FAILED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND, 409 INVALID_ORDER_STATUS | 박제민 |
@@ -115,7 +115,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 | :---: | --- | --- |
 | 400 | INVALID_INPUT | 입력값이 올바르지 않습니다. |
 | 400 | INVALID_STOCK_STATUS | 재고와 판매 상태가 일치하지 않습니다. |
-| 400 | CART_QUANTITY_EXCEEDED | 장바구니에는 교재당 최대 10권까지 담을 수 있습니다. |
+| 400 | CART_QUANTITY_EXCEEDED | 교재당 최대 10권까지 담거나 주문할 수 있습니다. |
 | 401 | UNAUTHORIZED | 로그인이 필요합니다. |
 | 401 | LOGIN_FAILED | 이메일 또는 비밀번호가 올바르지 않습니다. |
 | 402 | PAYMENT_FAILED | 결제에 실패했습니다. |
