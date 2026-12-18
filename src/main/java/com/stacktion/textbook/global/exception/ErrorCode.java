@@ -33,7 +33,8 @@ public enum ErrorCode {
 
     // 장바구니
     CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "장바구니 상품을 찾을 수 없습니다."),
-    CART_QUANTITY_EXCEEDED(HttpStatus.BAD_REQUEST, "장바구니에는 교재당 최대 10권까지 담을 수 있습니다."),
+    // 장바구니 담기·주문 생성 공용 (교재당 최대 10권)
+    CART_QUANTITY_EXCEEDED(HttpStatus.BAD_REQUEST, "교재당 최대 10권까지 담거나 주문할 수 있습니다."),
 
     //// 품절(SOLD_OUT) 또는 판매중지(INACTIVE) 상태의 교재 요청 시 상태 충돌(409)
     BOOK_NOT_ON_SALE(HttpStatus.CONFLICT, "판매 중인 교재가 아닙니다."),

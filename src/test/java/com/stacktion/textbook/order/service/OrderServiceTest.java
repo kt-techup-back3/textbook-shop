@@ -112,4 +112,53 @@ class OrderServiceTest {
 
         assertThat(e.getErrorCode()).isEqualTo(ErrorCode.BOOK_NOT_FOUND);
     }
+
+    @Test
+    @DisplayName("한 교재를 10권까지는 주문할 수 있어요")
+    void createOrder_maxQuantity() {
+        Book book = saveBook(10000, 20);
+
+        OrderResponse response = orderService.createOrder(member.getId(), request(book.getId(), 10));
+
+        assertThat(response.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("한 교재를 11권 주문하면 CART_QUANTITY_EXCEEDED, 재고는 그대로")
+    void createOrder_quantityExceeded() {
+        Book book = saveBook(10000, 20);
+
+        CustomException e = assertThrows(CustomException.class,
+                () -> orderService.createOrder(member.getId(), request(book.getId(), 11)));
+
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CART_QUANTITY_EXCEEDED);
+        assertThat(book.getStockQuantity()).isEqualTo(20);
+    }
+
+    @Test
+    @DisplayName("같은 교재를 두 줄로 나눠도(6권 + 5권) 합계 11권이면 막혀요")
+    void createOrder_quantityExceeded_merged() {
+        Book book = saveBook(10000, 20);
+        OrderCreateRequest split = new OrderCreateRequest(List.of(
+                new OrderItemRequest(book.getId(), 6),
+                new OrderItemRequest(book.getId(), 5)));
+
+        CustomException e = assertThrows(CustomException.class,
+                () -> orderService.createOrder(member.getId(), split));
+
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CART_QUANTITY_EXCEEDED);
+        assertThat(book.getStockQuantity()).isEqualTo(20);
+    }
+
+    @Test
+    @DisplayName("조건부 UPDATE 방식도 11권이면 똑같이 막혀요")
+    void createOrderWithConditionalUpdate_quantityExceeded() {
+        Book book = saveBook(10000, 20);
+
+        CustomException e = assertThrows(CustomException.class,
+                () -> orderService.createOrderWithConditionalUpdate(member.getId(), request(book.getId(), 11)));
+
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CART_QUANTITY_EXCEEDED);
+    }
 }
