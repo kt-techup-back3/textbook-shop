@@ -161,4 +161,19 @@ class OrderServiceTest {
 
         assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CART_QUANTITY_EXCEEDED);
     }
+
+    @Test
+    @DisplayName("아주 큰 수량 두 줄을 보내도(int 넘침) 막히고, 재고는 그대로")
+    void createOrder_quantityOverflow() {
+        Book book = saveBook(10000, 20);
+        OrderCreateRequest huge = new OrderCreateRequest(List.of(
+                new OrderItemRequest(book.getId(), Integer.MAX_VALUE),
+                new OrderItemRequest(book.getId(), Integer.MAX_VALUE)));
+
+        CustomException e = assertThrows(CustomException.class,
+                () -> orderService.createOrder(member.getId(), huge));
+
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CART_QUANTITY_EXCEEDED);
+        assertThat(book.getStockQuantity()).isEqualTo(20);
+    }
 }
