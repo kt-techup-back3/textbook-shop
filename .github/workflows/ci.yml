@@ -35,3 +35,10 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew build
+
+      - name: 커버리지 리포트 업로드
+        if: steps.check.outputs.exists == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: build/reports/jacoco/test/html

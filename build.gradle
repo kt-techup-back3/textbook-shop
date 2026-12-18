@@ -2,6 +2,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '4.1.2'
     id 'io.spring.dependency-management' version '1.1.7'
+    id 'jacoco'
 }
 
 group = 'com.stacktion'
@@ -64,7 +65,14 @@ tasks.named('test') {
     useJUnitPlatform {
         excludeTags 'load'   // 부하 테스트(@Tag("load"))는 오래 걸려서 CI에서 제외, 이클립스에서 직접 실행
     }
+    finalizedBy 'jacocoTestReport'   // 테스트가 끝나면 커버리지 리포트 생성
 }
+
+//JaCoCo
+tasks.named('jacocoTestReport') {
+    dependsOn 'test'   // 리포트를 만들기 전에 테스트부터 실행
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
