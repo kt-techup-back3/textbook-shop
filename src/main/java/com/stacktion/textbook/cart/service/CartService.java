@@ -406,11 +406,11 @@ public class CartService {
     }
 
     // =====================================================================
-    // [공통] 교재당 최대 수량(10권)을 넘으면 400 (INVALID_INPUT)
+    // [공통] 교재당 최대 수량(10권)을 넘으면 400 (CART_QUANTITY_EXCEEDED)
     // =====================================================================
     private void checkQuantityLimit(long quantity) {
         if (quantity > CartItem.MAX_QUANTITY_PER_BOOK) {
-            throw new CustomException(ErrorCode.INVALID_INPUT);
+            throw new CustomException(ErrorCode.CART_QUANTITY_EXCEEDED);
         }
     }
 

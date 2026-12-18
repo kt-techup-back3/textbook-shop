@@ -596,7 +596,7 @@ class CartServiceTest {
     // =====================================================================
 
     @Test
-    @DisplayName("검증: 이미 담긴 수량 + 아주 큰 수량이 int 를 넘쳐도 막는다 (400 INVALID_INPUT), 수량은 그대로")
+    @DisplayName("검증: 이미 담긴 수량 + 아주 큰 수량이 int 를 넘쳐도 막는다 (400 CART_QUANTITY_EXCEEDED), 수량은 그대로")
     void addCartItem_quantityOverflow() {
         Member member = createMember(1L);
         Book book = createBook(10L, 20000, 5, Book.Status.ON_SALE);   // 재고 5권
@@ -610,7 +610,7 @@ class CartServiceTest {
 
         // 1 + Integer.MAX_VALUE 를 int 로 더하면 음수가 되어 검사를 통과해 버린다
         assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, Integer.MAX_VALUE)))
-                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.CART_QUANTITY_EXCEEDED));
         assertThat(cartItem.getQuantity()).isEqualTo(1);
     }
 
@@ -688,7 +688,7 @@ class CartServiceTest {
     // =====================================================================
 
     @Test
-    @DisplayName("최대 수량: 처음 담을 때 11권이면 400 INVALID_INPUT, 저장 안 함")
+    @DisplayName("최대 수량: 처음 담을 때 11권이면 400 CART_QUANTITY_EXCEEDED, 저장 안 함")
     void addCartItem_newBook_overLimit() {
         Member member = createMember(1L);
         Book book = createBook(10L, 20000, 50, Book.Status.ON_SALE);   // 재고는 충분
@@ -700,7 +700,7 @@ class CartServiceTest {
         when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, 11)))
-                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.CART_QUANTITY_EXCEEDED));
         verify(cartItemRepository, never()).save(any());
     }
 
@@ -735,7 +735,7 @@ class CartServiceTest {
         when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(cartItem));
 
         assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, 3)))
-                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.CART_QUANTITY_EXCEEDED));
         assertThat(cartItem.getQuantity()).isEqualTo(8);
     }
 
@@ -743,7 +743,7 @@ class CartServiceTest {
     @DisplayName("최대 수량: 수량 변경으로 11권이면 400, DB 조회도 하지 않는다")
     void updateItemQuantity_overLimit() {
         assertThatThrownBy(() -> cartService.updateItemQuantity(1L, 500L, 11))
-                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.INVALID_INPUT));
+                .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.CART_QUANTITY_EXCEEDED));
         verify(cartItemRepository, never()).findById(any());
     }
 
