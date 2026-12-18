@@ -131,7 +131,7 @@ class OrderPaymentServiceTest {
     }
 
     @Test
-    @DisplayName("금액이 다르면 PAYMENT_FAILED, 상태는 결제대기 그대로")
+    @DisplayName("금액이 다르면 PAYMENT_AMOUNT_MISMATCH, 상태는 결제대기 그대로")
     void pay_wrongAmount() {
         Book book = saveBook(15000, 10);
         OrderResponse created = order(member.getId(), book.getId(), 1);
@@ -139,7 +139,7 @@ class OrderPaymentServiceTest {
         CustomException e = assertThrows(CustomException.class,
                 () -> orderPaymentService.payOrder(member.getId(), created.orderId(), 14999));
 
-        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_FAILED);
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
     }
 
     @Test
@@ -192,7 +192,7 @@ class OrderPaymentServiceTest {
     // =====================================================================
     // 1-2. 결제 금액 검증
     //    - 0원·음수는 400 (INVALID_INPUT)
-    //    - 주문 금액과 1원이라도 다르면 402 (PAYMENT_FAILED), 서버 로그에 기대·요청 금액을 남긴다
+    //    - 주문 금액과 1원이라도 다르면 402 (PAYMENT_AMOUNT_MISMATCH), 서버 로그에 기대·요청 금액을 남긴다
     //    - 실패해도 결제대기 그대로라 맞는 금액으로 다시 결제할 수 있다
     //    - 장바구니 결제 예정 금액 = 주문 총 금액 = 결제 금액
     //    - 배송비는 무료 정책(확정): 주문 금액과 상관없이 결제 금액 = 상품 합계, 배송비를 더하면 실패
@@ -213,7 +213,7 @@ class OrderPaymentServiceTest {
         assertNothingChanged(created.orderId(), book);
     }
 
-    @ParameterizedTest(name = "[{index}] 주문 15000원에 {0}원 결제 → 402 PAYMENT_FAILED")
+    @ParameterizedTest(name = "[{index}] 주문 15000원에 {0}원 결제 → 402 PAYMENT_AMOUNT_MISMATCH")
     @ValueSource(ints = {1, 14999, 15001, Integer.MAX_VALUE})
     @DisplayName("결제 금액 검증: 1원 차이·극단값은 402, 로그에 기대·요청 금액, 결제대기·장바구니·재고는 그대로")
     void pay_mismatchedAmount_rejected(int amount, CapturedOutput output) {
@@ -224,7 +224,7 @@ class OrderPaymentServiceTest {
         CustomException e = assertThrows(CustomException.class,
                 () -> orderPaymentService.payOrder(member.getId(), created.orderId(), amount));
 
-        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_FAILED);
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
         assertThat(output.getOut()).contains("결제 금액 불일치: orderId=" + created.orderId()
                 + ", 기대 금액=15000, 요청 금액=" + amount);
         assertNothingChanged(created.orderId(), book);
@@ -262,7 +262,7 @@ class OrderPaymentServiceTest {
         CustomException e = assertThrows(CustomException.class,
                 () -> orderPaymentService.payOrder(member.getId(), created.orderId(), amountWithShipping));
 
-        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_FAILED);
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
         assertThat(orderRepository.findById(created.orderId()).orElseThrow().getStatus())
                 .isEqualTo(OrderStatus.PENDING_PAYMENT);
     }

@@ -70,7 +70,7 @@ public class OrderPaymentService {
         if (amount != order.getTotalPrice()) {
             log.warn("결제 금액 불일치: orderId={}, 기대 금액={}, 요청 금액={}",
                     orderId, order.getTotalPrice(), amount);
-            throw new CustomException(ErrorCode.PAYMENT_FAILED);
+            throw new CustomException(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
         }
 
         // (4) 결제완료로 바꾸기 (변경 감지로 DB에 자동 반영)

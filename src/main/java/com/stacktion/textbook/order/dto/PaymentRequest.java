@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Positive;
  *
  * 모의 결제 규칙 (진짜 결제사 대신 우리가 정한 규칙)
  *   - 보낸 금액(amount)이 주문 총 금액과 같으면 → 결제 성공
- *   - 다르면                                     → 결제 실패 (402 PAYMENT_FAILED)
+ *   - 다르면                                     → 결제 실패 (402 PAYMENT_AMOUNT_MISMATCH)
  *   - 0원·음수                                   → 요청 오류 (400 INVALID_INPUT)
  */
 public record PaymentRequest(
