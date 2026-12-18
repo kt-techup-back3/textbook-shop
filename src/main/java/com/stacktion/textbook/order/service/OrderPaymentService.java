@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 결제·취소는 주문을 잠그고(OrderLockRepository) 시작해서,
  * 같은 주문에 요청이 동시에 여러 번 와도 한 번만 처리돼요. (중복 결제·중복 재고 복구 방지)
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderPaymentService {
@@ -43,12 +45,18 @@ public class OrderPaymentService {
 
     // =====================================================================
     // 1. 모의 결제
+    //    - 0원·음수 금액은 400 (INVALID_INPUT), 요청 DTO 의 @Positive 와 같은 규칙
     //    - 결제대기 상태에서만 할 수 있다
-    //    - 보낸 금액이 주문 총 금액과 같으면 성공
+    //    - 보낸 금액이 주문 총 금액과 같으면 성공, 다르면 402 + 서버 로그에 기대·요청 금액
     //    - 성공하면 산 교재를 장바구니에서 지운다
     // =====================================================================
     @Transactional
     public OrderResponse payOrder(Long memberId, Long orderId, int amount) {
+        // (0) 0원·음수는 주문을 읽기 전에 막는다 (컨트롤러를 거치지 않고 불러도 같은 규칙)
+        if (amount <= 0) {
+            throw new CustomException(ErrorCode.INVALID_INPUT);
+        }
+
         // (1) 내 주문인지 확인
         Order order = findMyOrder(memberId, orderId);
 
@@ -60,6 +68,8 @@ public class OrderPaymentService {
 
         // (3) 모의 결제: 금액이 다르면 실패 (상태는 결제대기 그대로)
         if (amount != order.getTotalPrice()) {
+            log.warn("결제 금액 불일치: orderId={}, 기대 금액={}, 요청 금액={}",
+                    orderId, order.getTotalPrice(), amount);
             throw new CustomException(ErrorCode.PAYMENT_FAILED);
         }
 
