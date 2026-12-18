@@ -119,6 +119,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 | 401 | UNAUTHORIZED | 로그인이 필요합니다. |
 | 401 | LOGIN_FAILED | 이메일 또는 비밀번호가 올바르지 않습니다. |
 | 402 | PAYMENT_FAILED | 결제에 실패했습니다. |
+| 402 | PAYMENT_AMOUNT_MISMATCH | 결제 금액이 주문 금액과 일치하지 않습니다. |
 | 403 | FORBIDDEN | 접근 권한이 없습니다. |
 | 403 | PURCHASE_REQUIRED | 구입한 교재만 리뷰를 작성할 수 있습니다. |
 | 404 | RESOURCE_NOT_FOUND | 존재하지 않는 URL입니다. |
