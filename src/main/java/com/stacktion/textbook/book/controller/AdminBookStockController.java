@@ -15,7 +15,6 @@ import com.stacktion.textbook.book.dto.BookStockUpdateRequest;
 import com.stacktion.textbook.book.service.AdminBookStockService;
 import com.stacktion.textbook.global.response.ApiResponse;
 
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,17 +23,11 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/admin/books")
 @RequiredArgsConstructor
-public class AdminBookStockController {
+public class AdminBookStockController implements AdminBookStockApi {
 
     private final AdminBookStockService adminBookStockService;
 
-    @Operation(
-            summary = "관리자 교재 재고 추가",
-            description = """
-                    관리자 권한으로 교재 재고를 추가합니다. (1회 최대 100권)
-                    품절 교재에 재고를 추가하면 자동으로 판매 중으로 바뀝니다.
-                    """
-    )
+    @Override
     @PatchMapping("/{bookId}/stock")
     @ResponseStatus(HttpStatus.OK)
     public ApiResponse<BookStockAddResponse> addStock(
@@ -46,15 +39,7 @@ public class AdminBookStockController {
                 "재고가 추가되었습니다.");
     }
 
-    @Operation (
-            summary = "관리자 교재 재고 수정",
-            description = """
-                    관리자 권한으로 교재 재고를 수정합니다.
-                    음수는 넣을 수 없으며 0으로 바꾸면 자동으로 품절 교재로 바뀝니다.
-                    품절 교재에 1 이상의 재고를 추가하면 판매 중으로 바뀝니다.
-                    판매 중지 상품은 재고를 수정하여도 상태는 유지됩니다.
-                    """
-    )
+    @Override
     @PutMapping("/{bookId}/stock")
     @ResponseStatus(HttpStatus.OK)
     public ApiResponse<BookStockAddResponse> updateStock(
