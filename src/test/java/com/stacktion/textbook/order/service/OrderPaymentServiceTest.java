@@ -7,6 +7,7 @@ import com.stacktion.textbook.book.entity.Book;
 import com.stacktion.textbook.book.repository.BookRepository;
 import com.stacktion.textbook.cart.dto.CartAddRequest;
 import com.stacktion.textbook.cart.dto.CartItemResponse;
+import com.stacktion.textbook.cart.dto.CartSummaryResponse;
 import com.stacktion.textbook.cart.service.CartService;
 import com.stacktion.textbook.global.exception.CustomException;
 import com.stacktion.textbook.global.exception.ErrorCode;
@@ -15,13 +16,19 @@ import com.stacktion.textbook.member.repository.MemberRepository;
 import com.stacktion.textbook.order.dto.OrderCreateRequest;
 import com.stacktion.textbook.order.dto.OrderItemRequest;
 import com.stacktion.textbook.order.dto.OrderResponse;
+import com.stacktion.textbook.order.entity.OrderStatus;
 import com.stacktion.textbook.order.repository.OrderRepository;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
+@ExtendWith(OutputCaptureExtension.class)
 class OrderPaymentServiceTest {
 
     @Autowired
@@ -123,7 +131,7 @@ class OrderPaymentServiceTest {
     }
 
     @Test
-    @DisplayName("금액이 다르면 PAYMENT_FAILED, 상태는 결제대기 그대로")
+    @DisplayName("금액이 다르면 PAYMENT_AMOUNT_MISMATCH, 상태는 결제대기 그대로")
     void pay_wrongAmount() {
         Book book = saveBook(15000, 10);
         OrderResponse created = order(member.getId(), book.getId(), 1);
@@ -131,7 +139,7 @@ class OrderPaymentServiceTest {
         CustomException e = assertThrows(CustomException.class,
                 () -> orderPaymentService.payOrder(member.getId(), created.orderId(), 14999));
 
-        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_FAILED);
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
     }
 
     @Test
@@ -179,6 +187,137 @@ class OrderPaymentServiceTest {
                 () -> orderPaymentService.payOrder(member.getId(), created.orderId(), 10000));
 
         assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN);
+    }
+
+    // =====================================================================
+    // 1-2. 결제 금액 검증
+    //    - 0원·음수는 400 (INVALID_INPUT)
+    //    - 주문 금액과 1원이라도 다르면 402 (PAYMENT_AMOUNT_MISMATCH), 서버 로그에 기대·요청 금액을 남긴다
+    //    - 실패해도 결제대기 그대로라 맞는 금액으로 다시 결제할 수 있다
+    //    - 장바구니 결제 예정 금액 = 주문 총 금액 = 결제 금액
+    //    - 배송비는 무료 정책(확정): 주문 금액과 상관없이 결제 금액 = 상품 합계, 배송비를 더하면 실패
+    // =====================================================================
+
+    @ParameterizedTest(name = "[{index}] {0}원 결제 → 400 INVALID_INPUT")
+    @ValueSource(ints = {0, -1, -15000, Integer.MIN_VALUE})
+    @DisplayName("결제 금액 검증: 0원·음수는 400, 결제대기·장바구니·재고는 그대로")
+    void pay_zeroOrNegativeAmount_rejected(int amount) {
+        Book book = saveBook(15000, 10);
+        addToCart(member.getId(), book.getId(), 1);
+        OrderResponse created = order(member.getId(), book.getId(), 1);
+
+        CustomException e = assertThrows(CustomException.class,
+                () -> orderPaymentService.payOrder(member.getId(), created.orderId(), amount));
+
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
+        assertNothingChanged(created.orderId(), book);
+    }
+
+    @ParameterizedTest(name = "[{index}] 주문 15000원에 {0}원 결제 → 402 PAYMENT_AMOUNT_MISMATCH")
+    @ValueSource(ints = {1, 14999, 15001, Integer.MAX_VALUE})
+    @DisplayName("결제 금액 검증: 1원 차이·극단값은 402, 로그에 기대·요청 금액, 결제대기·장바구니·재고는 그대로")
+    void pay_mismatchedAmount_rejected(int amount, CapturedOutput output) {
+        Book book = saveBook(15000, 10);
+        addToCart(member.getId(), book.getId(), 1);
+        OrderResponse created = order(member.getId(), book.getId(), 1);
+
+        CustomException e = assertThrows(CustomException.class,
+                () -> orderPaymentService.payOrder(member.getId(), created.orderId(), amount));
+
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
+        assertThat(output.getOut()).contains("결제 금액 불일치: orderId=" + created.orderId()
+                + ", 기대 금액=15000, 요청 금액=" + amount);
+        assertNothingChanged(created.orderId(), book);
+    }
+
+    /** 결제 실패 뒤: 주문은 결제대기, 장바구니에서 안 지워짐, 재고는 주문 때 1권 빠진 그대로 */
+    private void assertNothingChanged(Long orderId, Book book) {
+        assertThat(orderRepository.findById(orderId).orElseThrow().getStatus())
+                .isEqualTo(OrderStatus.PENDING_PAYMENT);
+        assertThat(cartService.getCart(member.getId()).getItems()).hasSize(1);
+        assertThat(book.getStockQuantity()).isEqualTo(9);
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}원 주문 → {0}원 결제 성공")
+    @ValueSource(ints = {29999, 30000})
+    @DisplayName("배송비 무료: 3만 원 경계 양쪽 모두 상품 합계 그대로 결제하면 성공")
+    void pay_freeShipping_boundary_success(int price) {
+        Book book = saveBook(price, 10);
+        OrderResponse created = order(member.getId(), book.getId(), 1);
+
+        OrderResponse paid = orderPaymentService.payOrder(member.getId(), created.orderId(), price);
+
+        assertThat(paid.status()).isEqualTo("PAID");
+        assertThat(paid.totalPrice()).isEqualTo(price);
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}원 주문 → 배송비 3000원 붙여 결제 → 402")
+    @ValueSource(ints = {29999, 30000})
+    @DisplayName("배송비 무료: 배송비(3,000원)를 더한 금액으로 결제하면 402, 주문은 결제대기 그대로")
+    void pay_withShippingFee_rejected(int price) {
+        int amountWithShipping = price + 3000;   // 29999 → 32999, 30000 → 33000
+        Book book = saveBook(price, 10);
+        OrderResponse created = order(member.getId(), book.getId(), 1);
+
+        CustomException e = assertThrows(CustomException.class,
+                () -> orderPaymentService.payOrder(member.getId(), created.orderId(), amountWithShipping));
+
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
+        assertThat(orderRepository.findById(created.orderId()).orElseThrow().getStatus())
+                .isEqualTo(OrderStatus.PENDING_PAYMENT);
+    }
+
+    @Test
+    @DisplayName("결제 금액 검증: 틀린 금액으로 실패한 뒤 맞는 금액으로 다시 결제하면 성공")
+    void pay_retryWithCorrectAmount_afterFailure() {
+        Book book = saveBook(15000, 10);
+        OrderResponse created = order(member.getId(), book.getId(), 2);
+
+        assertThrows(CustomException.class,
+                () -> orderPaymentService.payOrder(member.getId(), created.orderId(), 29999));
+        OrderResponse paid = orderPaymentService.payOrder(member.getId(), created.orderId(), 30000);
+
+        assertThat(paid.status()).isEqualTo("PAID");
+    }
+
+    @Test
+    @DisplayName("금액 일치: 장바구니 결제 예정 금액 = 주문 총 금액 = 결제 금액, 그 금액으로 결제 성공")
+    void pay_cartSummaryEqualsOrderTotalEqualsPayment() {
+        Book bookA = saveBook(12500, 10);
+        Book bookB = saveBook(8900, 10);
+        Book notSelected = saveBook(30000, 10);
+        addToCart(member.getId(), bookA.getId(), 3);   // 37500
+        addToCart(member.getId(), bookB.getId(), 2);   // 17800
+        addToCart(member.getId(), notSelected.getId(), 1);
+
+        // (1) 체크한 두 항목만 금액 요약
+        List<CartItemResponse> cartItems = cartService.getCart(member.getId()).getItems();
+        List<Long> selectedIds = cartItems.stream()
+                .filter(item -> !item.getBookId().equals(notSelected.getId()))
+                .map(CartItemResponse::getCartItemId)
+                .toList();
+        CartSummaryResponse summary = cartService.getCartSummary(member.getId(), selectedIds);
+
+        // (2) 결제 진행 → 받은 항목 그대로 주문 생성 (화면 cart.html 과 같은 흐름)
+        List<CartItemResponse> checkoutItems = cartService.prepareCheckout(member.getId(), selectedIds);
+        List<OrderItemRequest> orderItems = checkoutItems.stream()
+                .map(item -> new OrderItemRequest(item.getBookId(), item.getQuantity()))
+                .toList();
+        OrderResponse created = orderService.createOrder(member.getId(), new OrderCreateRequest(orderItems));
+
+        // (3) 세 금액이 모두 같다
+        assertThat(summary.getItemCount()).isEqualTo(2);
+        assertThat(summary.getPaymentPrice()).isEqualTo(55300);
+        assertThat(created.totalPrice()).isEqualTo(summary.getPaymentPrice());
+
+        // (4) 장바구니 결제 예정 금액 그대로 결제하면 성공, 산 교재만 장바구니에서 빠진다
+        OrderResponse paid = orderPaymentService.payOrder(
+                member.getId(), created.orderId(), summary.getPaymentPrice());
+        assertThat(paid.status()).isEqualTo("PAID");
+        assertThat(paid.totalPrice()).isEqualTo(summary.getPaymentPrice());
+        assertThat(cartService.getCart(member.getId()).getItems())
+                .extracting(CartItemResponse::getBookId)
+                .containsExactly(notSelected.getId());
     }
 
     // =====================================================================
