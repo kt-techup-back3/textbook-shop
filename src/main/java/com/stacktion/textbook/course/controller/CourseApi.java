@@ -1,10 +1,10 @@
-
 package com.stacktion.textbook.course.controller;
 
 import java.util.List;
 
 import com.stacktion.textbook.course.dto.CourseBookResponse;
 import com.stacktion.textbook.course.dto.CourseResponse;
+import com.stacktion.textbook.global.config.SwaggerExamples;
 import com.stacktion.textbook.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,15 +49,9 @@ public interface CourseApi {
                     description = "잘못된 과정 ID 타입",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "INVALID_INPUT"
-                                      },
-                                      "message": "입력값이 올바르지 않습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(
+                                    value = SwaggerExamples.INVALID_INPUT
+                            )
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
