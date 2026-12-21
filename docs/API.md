@@ -50,8 +50,8 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 | 교재 등록 | POST | `/api/admin/books` | O | title, author, publisher, isbn, category, description, price, stockQuantity, imageUrl, status | bookId | 400 INVALID_INPUT, 400 INVALID_STOCK_STATUS, 401 UNAUTHORIZED, 403 FORBIDDEN, 409 DUPLICATE_ISBN | 유하진 |
 | 교재 수정 | PATCH | `/api/admin/books/{bookId}` | O | bookId, (바꿀 필드만 title, author, publisher, isbn, category, description, price, imageUrl) | bookId | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 BOOK_NOT_FOUND, 409 DUPLICATE_ISBN, 409 CONCURRENT_UPDATE | 유하진 |
 | 판매 상태 변경 | PATCH | `/api/admin/books/{bookId}/status` | O | bookId, status | bookId, status | 400 INVALID_INPUT, 400 INVALID_STOCK_STATUS, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 BOOK_NOT_FOUND, 409 CONCURRENT_UPDATE | 유하진 |
-| 재고 추가 | PATCH | `/api/admin/books/{bookId}/stock` | O | bookId, addQuantity (1 이상) | bookId, stockQuantity, status | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 BOOK_NOT_FOUND | 구용진 |
-| 재고 수정 | PUT | `/api/admin/books/{bookId}/stock` | O | bookId, stockQuantity (0 이상) | bookId, stockQuantity, status | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 BOOK_NOT_FOUND | 구용진 |
+| 재고 추가 | PATCH | `/api/admin/books/{bookId}/stock` | O | bookId, addQuantity (1 이상) | bookId, stockQuantity, status | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 BOOK_NOT_FOUND, 409 CONCURRENT_UPDATE | 구용진 |
+| 재고 수정 | PUT | `/api/admin/books/{bookId}/stock` | O | bookId, stockQuantity (0 이상) | bookId, stockQuantity, status | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 BOOK_NOT_FOUND, 409 CONCURRENT_UPDATE | 구용진 |
 
 ## 🎓 과정
 
