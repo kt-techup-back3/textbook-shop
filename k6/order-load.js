@@ -7,13 +7,13 @@ const lockTimeout = new Counter('order_lock_timeout');  // 락 대기 3초 초�
 const otherError = new Counter('order_other_error');    // 그 외 에러
 const orderTime = new Trend('order_time', true);        // 주문 응답 시간만
 
-const BASE = 'http://localhost:8080';
+const BASE = __ENV.BASE_URL || 'http://localhost:8080';
 
 export const options = {
   scenarios: {
     order: {
       executor: 'per-vu-iterations', // 한 사람당 정해진 횟수만 실행
-      vus: Number(__ENV.VUS),        // 동시에 주문할 사람 수
+      vus: Number(__ENV.VUS || 100), // 동시에 주문할 사람 수
       iterations: 1,                 // 한 사람당 1번
     },
   },
