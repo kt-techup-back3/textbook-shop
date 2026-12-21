@@ -1,6 +1,7 @@
 package com.stacktion.textbook.order.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.stacktion.textbook.book.entity.Book;
@@ -464,5 +465,58 @@ class OrderPaymentServiceTest {
         assertThat(cancelled.status()).isEqualTo("CANCELLED");
         assertThat(cartService.getCart(member.getId()).getItems()).isEmpty();
         assertThat(orderRepository.findById(created.orderId()).orElseThrow().getCancelReason()).isNull();
+    }
+
+    // =====================================================================
+    // 3. 교재 여러 종류 주문 취소
+    //    취소할 때 교재 ID 순서로 정렬한 뒤 잠그는 코드(데드락 방지)는
+    //    교재가 2종 이상일 때만 실제로 실행돼요. (JaCoCo 로 확인한 빈 곳 → ADR-002 추가 테스트)
+    // =====================================================================
+
+    /** 교재 2종 주문 (요청은 일부러 교재 ID 큰 것부터 보냄) */
+    private OrderResponse orderTwoBooks(Long memberId, Book first, int firstQty, Book second, int secondQty) {
+        OrderCreateRequest request = new OrderCreateRequest(List.of(
+                new OrderItemRequest(second.getId(), secondQty),
+                new OrderItemRequest(first.getId(), firstQty)));
+        return orderService.createOrder(memberId, request);
+    }
+
+    @Test
+    @DisplayName("교재 2종 결제대기 주문 취소: 교재마다 재고가 정확히 복구된다")
+    void cancel_pendingOrder_twoBooks_restoresEachStock() {
+        Book javaBook = saveBook(10000, 10);
+        Book springBook = saveBook(20000, 5);
+        OrderResponse created = orderTwoBooks(member.getId(), javaBook, 3, springBook, 2);
+        assertThat(javaBook.getStockQuantity()).isEqualTo(7);
+        assertThat(springBook.getStockQuantity()).isEqualTo(3);
+
+        OrderResponse cancelled = orderPaymentService.cancelOrder(member.getId(), created.orderId());
+
+        assertThat(cancelled.status()).isEqualTo("CANCELLED");
+        assertThat(javaBook.getStockQuantity()).isEqualTo(10);
+        assertThat(springBook.getStockQuantity()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("교재 2종 결제완료 주문 취소: 재고가 교재마다 복구되고, 두 교재 모두 장바구니로 돌아온다")
+    void cancel_paidOrder_twoBooks_restoresEachStockAndCart() {
+        Book javaBook = saveBook(10000, 10);
+        Book springBook = saveBook(20000, 5);
+        OrderResponse created = orderTwoBooks(member.getId(), javaBook, 3, springBook, 2);
+        orderPaymentService.payOrder(member.getId(), created.orderId(), 70000);   // 10000 x 3 + 20000 x 2
+
+        OrderResponse cancelled = orderPaymentService.cancelOrder(member.getId(), created.orderId(), "단순 변심");
+
+        assertThat(cancelled.status()).isEqualTo("CANCELLED");
+        assertThat(javaBook.getStockQuantity()).isEqualTo(10);
+        assertThat(springBook.getStockQuantity()).isEqualTo(5);
+
+        List<CartItemResponse> cartItems = cartService.getCart(member.getId()).getItems();
+        assertThat(cartItems).hasSize(2);
+        assertThat(cartItems)
+                .extracting(CartItemResponse::getBookId, CartItemResponse::getQuantity)
+                .containsExactlyInAnyOrder(
+                        tuple(javaBook.getId(), 3),
+                        tuple(springBook.getId(), 2));
     }
 }
