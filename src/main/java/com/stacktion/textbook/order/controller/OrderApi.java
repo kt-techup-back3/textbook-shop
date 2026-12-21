@@ -105,15 +105,7 @@ public interface OrderApi {
                         examples = {
                                 @ExampleObject(
                                         name = "없는 교재",
-                                        value = """
-                                                {
-                                                  "success": false,
-                                                  "data": {
-                                                    "code": "BOOK_NOT_FOUND"
-                                                  },
-                                                  "message": "교재를 찾을 수 없습니다."
-                                                }
-                                                """
+                                        value = SwaggerExamples.BOOK_NOT_FOUND
                                 ),
                                 @ExampleObject(
                                         name = "없는 회원",
