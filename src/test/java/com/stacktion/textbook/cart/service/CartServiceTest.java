@@ -134,7 +134,7 @@ class CartServiceTest {
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
         // save 가 불리면 id 를 붙여서 그대로 돌려준다 (DB 가 id 를 붙여 주는 것 흉내)
-        when(cartItemRepository.save(any(CartItem.class))).thenAnswer(invocation -> {
+        when(cartItemRepository.saveAndFlush(any(CartItem.class))).thenAnswer(invocation -> {
             CartItem saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 500L);
             return saved;
@@ -145,7 +145,7 @@ class CartServiceTest {
 
         // then (확인)
         assertThat(cartItemId).isEqualTo(500L);
-        verify(cartItemRepository).save(any(CartItem.class));
+        verify(cartItemRepository).saveAndFlush(any(CartItem.class));
     }
 
     @Test
@@ -157,17 +157,17 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.empty());   // 장바구니 없음
-        when(cartRepository.save(any(Cart.class))).thenAnswer(invocation -> {
+        when(cartRepository.saveAndFlush(any(Cart.class))).thenAnswer(invocation -> {
             Cart saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 100L);
             return saved;
         });
         when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
-        when(cartItemRepository.save(any(CartItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(cartItemRepository.saveAndFlush(any(CartItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         cartService.addCartItem(1L, createAddRequest(10L, 1));
 
-        verify(cartRepository).save(any(Cart.class));
+        verify(cartRepository).saveAndFlush(any(Cart.class));
     }
 
     @Test
@@ -716,7 +716,7 @@ class CartServiceTest {
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
-        when(cartItemRepository.save(any(CartItem.class))).thenReturn(saved);
+        when(cartItemRepository.saveAndFlush(any(CartItem.class))).thenReturn(saved);
 
         assertThat(cartService.addCartItem(1L, createAddRequest(10L, 10))).isEqualTo(500L);
     }
