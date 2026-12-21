@@ -96,7 +96,20 @@ jobs:
           exit 1
 
       - name: Newman 실행
-        run: npx --yes newman@6.2.3 run docs/postman/STACKTION_member.postman_collection.json --env-var baseUrl="$BASE_URL" --timeout-request 10000
+        run: |
+          npx --yes newman@6.2.3 run docs/postman/STACKTION_member.postman_collection.json \
+          --env-var baseUrl="$BASE_URL" \
+          --timeout-request 10000 \
+          -r cli,junit \
+          --reporter-junit-export newman-report.xml
+
+      - name: Newman 리포트 업로드
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-report
+          path: newman-report.xml
+          if-no-files-found: ignore
 
       - name: 실패하면 서버 로그 보기
         if: failure()
