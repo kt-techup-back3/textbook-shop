@@ -5,7 +5,7 @@ package com.stacktion.textbook.global.config;
  * - ErrorCode의 메시지를 바꾸면 이 상수도 함께 수정한다. (SwaggerExamplesTest가 불일치를 잡아냄)
  * - 상수 이름은 ErrorCode 이름과 같게 짓는다.
  * - 여러 API에서 쓰는 오류만 상수로 두고, 한 API에서만 쓰는 오류는 인터페이스에 직접 쓴다.
- * - 필요한 상수가 없으면 직접 쓰지 말고 부팀장에게 추가를 요청한다.
+ * - 필요한 상수가 없으면 부팀장에게 추가를 요청한다.
  */
 public final class SwaggerExamples {
 
