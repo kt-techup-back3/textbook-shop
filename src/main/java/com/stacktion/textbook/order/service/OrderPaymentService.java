@@ -105,9 +105,9 @@ public class OrderPaymentService {
         // (1) 내 주문인지 확인
         Order order = findMyOrder(memberId, orderId);
 
-        // (2) 이미 취소된 주문이면 에러
+        // (2) 이미 취소됐거나 배송이 시작된(배송 중·배송 완료) 주문이면 에러
         //     markCancelled() 안에서도 한 번 더 막지만, 재고를 되돌리기 전에 멈추려고 여기서 먼저 확인
-        if (order.getStatus() == OrderStatus.CANCELLED) {
+        if (order.getStatus() == OrderStatus.CANCELLED || order.isShippingStarted()) {
             throw new CustomException(ErrorCode.INVALID_ORDER_STATUS);
         }
 
