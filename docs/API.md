@@ -85,7 +85,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 
 | 기능&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Method | URL | 로그인&nbsp;&nbsp;&nbsp; | 보내는 값 | 돌려받는 값 | 에러 | 담당&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 | --- | --- | --- | :---: | --- | --- | --- | :---: |
-| 주문 생성 | POST | `/api/orders` | O | items[{bookId, quantity}] (같은 교재 합계 1~10) | orderId, status, totalPrice, items[{bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 400 CART_QUANTITY_EXCEEDED, 401 UNAUTHORIZED, 404 MEMBER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 BOOK_NOT_ON_SALE, 409 OUT_OF_STOCK | 진형민 |
+| 주문 생성 | POST | `/api/orders` | O | items[{bookId, quantity}] (같은 교재 합계 1~10) | orderId, status, totalPrice, items[{bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 400 CART_QUANTITY_EXCEEDED, 401 UNAUTHORIZED, 404 MEMBER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 BOOK_NOT_ON_SALE, 409 OUT_OF_STOCK, 409 CONCURRENT_UPDATE | 진형민 |
 | 주문 목록 조회 | GET | `/api/orders` | O | page, size | content[{orderId, status, totalPrice, createdAt}], page, size, totalElements, totalPages | 400 INVALID_INPUT, 401 UNAUTHORIZED | 유하진 |
 | 주문 상세 조회 | GET | `/api/orders/{orderId}` | O | orderId | orderId, status, totalPrice, createdAt, items[{orderItemId, bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND | 유하진 |
 | 주문 결제 | POST | `/api/orders/{orderId}/payment` | O | orderId, amount (1 이상, 주문 총 금액과 같아야 성공) | orderId, status, totalPrice, items[{bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 401 UNAUTHORIZED, 402 PAYMENT_AMOUNT_MISMATCH, 403 FORBIDDEN, 404 ORDER_NOT_FOUND, 409 INVALID_ORDER_STATUS | 박제민 |
