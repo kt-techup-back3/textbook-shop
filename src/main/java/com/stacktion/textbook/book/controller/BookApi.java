@@ -1,8 +1,8 @@
-
 package com.stacktion.textbook.book.controller;
 
 import com.stacktion.textbook.book.dto.BookDetailResponse;
 import com.stacktion.textbook.book.dto.BookPageResponse;
+import com.stacktion.textbook.global.config.SwaggerExamples;
 import com.stacktion.textbook.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,15 +32,9 @@ public interface BookApi {
                     description = "잘못된 파라미터 타입, 페이징 범위 또는 정렬 조건",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "INVALID_INPUT"
-                                      },
-                                      "message": "입력값이 올바르지 않습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(
+                                    value = SwaggerExamples.INVALID_INPUT
+                            )
                     )
             )
     })
@@ -119,15 +113,9 @@ public interface BookApi {
                     description = "잘못된 교재 ID 타입",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "INVALID_INPUT"
-                                      },
-                                      "message": "입력값이 올바르지 않습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(
+                                    value = SwaggerExamples.INVALID_INPUT
+                            )
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -135,15 +123,9 @@ public interface BookApi {
                     description = "존재하지 않거나 판매 중지된 교재",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "BOOK_NOT_FOUND"
-                                      },
-                                      "message": "교재를 찾을 수 없습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(
+                                    value = SwaggerExamples.BOOK_NOT_FOUND
+                            )
                     )
             )
     })

@@ -1,4 +1,3 @@
-
 package com.stacktion.textbook.review.controller;
 
 import com.stacktion.textbook.global.config.LoginRequiredErrors;
@@ -54,15 +53,7 @@ public interface ReviewApi {
                             examples = {
                                     @ExampleObject(
                                             name = "잘못된 입력값 또는 교재 ID 불일치",
-                                            value = """
-                                                    {
-                                                      "success": false,
-                                                      "data": {
-                                                        "code": "INVALID_INPUT"
-                                                      },
-                                                      "message": "입력값이 올바르지 않습니다."
-                                                    }
-                                                    """
+                                            value = SwaggerExamples.INVALID_INPUT
                                     ),
                                     @ExampleObject(
                                             name = "주문 상품 ID 누락",
@@ -133,15 +124,7 @@ public interface ReviewApi {
                     description = "판매 중지 교재",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "BOOK_NOT_FOUND"
-                                      },
-                                      "message": "교재를 찾을 수 없습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(value = SwaggerExamples.BOOK_NOT_FOUND)
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -202,15 +185,7 @@ public interface ReviewApi {
                     description = "잘못된 파라미터 타입, 페이징 범위 또는 오프셋 범위 초과",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "INVALID_INPUT"
-                                      },
-                                      "message": "입력값이 올바르지 않습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(value = SwaggerExamples.INVALID_INPUT)
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -218,15 +193,7 @@ public interface ReviewApi {
                     description = "존재하지 않거나 판매 중지된 교재",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "BOOK_NOT_FOUND"
-                                      },
-                                      "message": "교재를 찾을 수 없습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(value = SwaggerExamples.BOOK_NOT_FOUND)
                     )
             )
     })
@@ -281,15 +248,7 @@ public interface ReviewApi {
                     description = "잘못된 리뷰 ID 타입",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "INVALID_INPUT"
-                                      },
-                                      "message": "입력값이 올바르지 않습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(value = SwaggerExamples.INVALID_INPUT)
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -297,15 +256,7 @@ public interface ReviewApi {
                     description = "존재하지 않거나 공개 대상이 아닌 리뷰",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "REVIEW_NOT_FOUND"
-                                      },
-                                      "message": "리뷰를 찾을 수 없습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(value = SwaggerExamples.REVIEW_NOT_FOUND)
                     )
             )
     })
@@ -373,15 +324,7 @@ public interface ReviewApi {
                     description = "잘못된 교재 ID 타입",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "INVALID_INPUT"
-                                      },
-                                      "message": "입력값이 올바르지 않습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(value = SwaggerExamples.INVALID_INPUT)
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -389,15 +332,7 @@ public interface ReviewApi {
                     description = "존재하지 않거나 판매 중지된 교재",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "BOOK_NOT_FOUND"
-                                      },
-                                      "message": "교재를 찾을 수 없습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(value = SwaggerExamples.BOOK_NOT_FOUND)
                     )
             )
     })
@@ -434,15 +369,7 @@ public interface ReviewApi {
                     description = "잘못된 파라미터 타입, 페이징 범위 또는 오프셋 범위 초과",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "INVALID_INPUT"
-                                      },
-                                      "message": "입력값이 올바르지 않습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(value = SwaggerExamples.INVALID_INPUT)
                     )
             )
     })
@@ -501,15 +428,7 @@ public interface ReviewApi {
                             examples = {
                                     @ExampleObject(
                                             name = "잘못된 입력값",
-                                            value = """
-                                                    {
-                                                      "success": false,
-                                                      "data": {
-                                                        "code": "INVALID_INPUT"
-                                                      },
-                                                      "message": "입력값이 올바르지 않습니다."
-                                                    }
-                                                    """
+                                            value = SwaggerExamples.INVALID_INPUT
                                     ),
                                     @ExampleObject(
                                             name = "별점 누락",
@@ -565,15 +484,7 @@ public interface ReviewApi {
                     description = "존재하지 않는 리뷰",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "REVIEW_NOT_FOUND"
-                                      },
-                                      "message": "리뷰를 찾을 수 없습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(value = SwaggerExamples.REVIEW_NOT_FOUND)
                     )
             )
     })
@@ -614,15 +525,7 @@ public interface ReviewApi {
                     description = "잘못된 리뷰 ID 타입",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "INVALID_INPUT"
-                                      },
-                                      "message": "입력값이 올바르지 않습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(value = SwaggerExamples.INVALID_INPUT)
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -640,15 +543,7 @@ public interface ReviewApi {
                     description = "존재하지 않거나 이미 삭제된 리뷰",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "success": false,
-                                      "data": {
-                                        "code": "REVIEW_NOT_FOUND"
-                                      },
-                                      "message": "리뷰를 찾을 수 없습니다."
-                                    }
-                                    """)
+                            examples = @ExampleObject(value = SwaggerExamples.REVIEW_NOT_FOUND)
                     )
             )
     })
