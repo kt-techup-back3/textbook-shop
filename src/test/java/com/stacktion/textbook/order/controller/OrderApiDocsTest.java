@@ -1,9 +1,7 @@
 package com.stacktion.textbook.order.controller;
 
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * 주문 생성 API 의 Swagger 문서 확인
  * - OrderApi 인터페이스로 옮긴 설명이 실제 Swagger 문서(/v3/api-docs)에 나오는지 검사해요.
+ * - 예시는 이름으로 찾아서, 그 예시 안의 data.code 값을 직접 비교해요. (문서 전체에서 글자를 찾으면 다른 API 때문에 통과할 수 있어서)
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -47,10 +46,9 @@ class OrderApiDocsTest {
 
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath(examples + "['재고 부족']").exists())
-                .andExpect(jsonPath(examples + "['판매 중이 아닌 교재']").exists())
-                .andExpect(jsonPath(examples + "['동시 주문 충돌 (락 대기 3초 초과)']").exists())
-                .andExpect(content().string(containsString("CONCURRENT_UPDATE")));
+                .andExpect(jsonPath(examples + "['재고 부족'].value.data.code").value("OUT_OF_STOCK"))
+                .andExpect(jsonPath(examples + "['판매 중이 아닌 교재'].value.data.code").value("BOOK_NOT_ON_SALE"))
+                .andExpect(jsonPath(examples + "['동시 주문 충돌 (락 대기 3초 초과)'].value.data.code").value("CONCURRENT_UPDATE"));
     }
 
     @Test
@@ -60,7 +58,6 @@ class OrderApiDocsTest {
 
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath(examples + "['교재당 10권 초과']").exists())
-                .andExpect(content().string(containsString("CART_QUANTITY_EXCEEDED")));
+                .andExpect(jsonPath(examples + "['교재당 10권 초과'].value.data.code").value("CART_QUANTITY_EXCEEDED"));
     }
 }
