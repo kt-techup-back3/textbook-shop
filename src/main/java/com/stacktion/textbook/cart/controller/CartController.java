@@ -21,13 +21,12 @@ import com.stacktion.textbook.cart.dto.CartSummaryResponse;
 import com.stacktion.textbook.cart.service.CartService;
 import com.stacktion.textbook.global.response.ApiResponse;
 
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 장바구니 API
+ * 장바구니 API (Swagger 설명은 CartApi 인터페이스에 있어요)
  *
  * - 모든 요청은 로그인이 필요하다 (JWT 토큰)
  * - @AuthenticationPrincipal Long memberId : 토큰에서 꺼낸 "로그인한 회원 ID"
@@ -44,14 +43,14 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/cart-items")
 @RequiredArgsConstructor
-public class CartController {
+public class CartController implements CartApi {
 
     private final CartService cartService;
 
     // 1. 장바구니 담기
     //    요청 예) { "bookId": 1, "quantity": 2 }
     //    응답 data : 담긴 장바구니 항목 ID
-    @Operation(summary = "장바구니 담기")
+    @Override
     @PostMapping
     public ApiResponse<Long> addCartItem(
             @AuthenticationPrincipal Long memberId,
@@ -61,7 +60,7 @@ public class CartController {
     }
 
     // 2. 내 장바구니 조회
-    @Operation(summary = "내 장바구니 조회")
+    @Override
     @GetMapping
     public ApiResponse<CartResponse> getCart(@AuthenticationPrincipal Long memberId) {
         CartResponse cart = cartService.getCart(memberId);
@@ -70,9 +69,7 @@ public class CartController {
 
     // 2-1. 선택한 항목의 금액 요약 (?cartItemIds=1,2)
     //    - 아무것도 안 보내면 0원
-    @Operation(summary = "선택 항목 금액 요약",
-            description = "체크한 장바구니 항목의 상품 합계와 결제 예정 금액을 계산합니다. "
-                    + "구매할 수 없는 상품은 빠지고, 배송비는 무료입니다. (?cartItemIds=1,2)")
+    @Override
     @GetMapping("/summary")
     public ApiResponse<CartSummaryResponse> getCartSummary(
             @AuthenticationPrincipal Long memberId,
@@ -82,7 +79,7 @@ public class CartController {
 
     // 3. 장바구니 수량 변경
     //    요청 예) PATCH /api/cart-items/5   { "quantity": 3 }
-    @Operation(summary = "장바구니 수량 변경")
+    @Override
     @PatchMapping("/{cartItemId}")
     public ApiResponse<Void> updateQuantity(
             @AuthenticationPrincipal Long memberId,
@@ -94,7 +91,7 @@ public class CartController {
 
     // 4-1. 장바구니 항목 1개 삭제
     //    요청 예) DELETE /api/cart-items/5
-    @Operation(summary = "장바구니 항목 단건 삭제")
+    @Override
     @DeleteMapping("/{cartItemId}")
     public ApiResponse<Void> deleteCartItem(
             @AuthenticationPrincipal Long memberId,
@@ -105,7 +102,7 @@ public class CartController {
 
     // 4-2. 선택한 항목 여러 개 삭제
     //    요청 예) DELETE /api/cart-items?cartItemIds=1,2,3
-    @Operation(summary = "장바구니 항목 선택 삭제")
+    @Override
     @DeleteMapping
     public ApiResponse<Void> deleteCartItems(
             @AuthenticationPrincipal Long memberId,
@@ -115,7 +112,7 @@ public class CartController {
     }
 
     // 4-3. 품절 / 판매종료 상품 한 번에 삭제
-    @Operation(summary = "품절 / 판매종료 상품 일괄 삭제")
+    @Override
     @DeleteMapping("/unavailable")
     public ApiResponse<Void> deleteUnavailableItems(@AuthenticationPrincipal Long memberId) {
         cartService.deleteUnavailableItems(memberId);
@@ -123,8 +120,7 @@ public class CartController {
     }
 
     // 5. [장바구니 -> 결제 진행] 선택 상품 검증 및 체크아웃 데이터 조회 (?cartItemIds=1,2)
-    @Operation(summary = "선택 상품 검증 및 체크아웃 데이터 조회",
-            description = "결제 진행 전 호출합니다. (?cartItemIds=1,2)")
+    @Override
     @PostMapping("/checkout")
     public ApiResponse<List<CartItemResponse>> checkoutSelectedItems(
             @AuthenticationPrincipal Long memberId,
@@ -133,8 +129,7 @@ public class CartController {
     }
 
     // 6. [결제 완료 연동] 결제 완료된 교재 장바구니 비우기 (?bookIds=1,2)
-    @Operation(summary = "결제 완료된 교재 장바구니 비우기",
-            description = "결제 완료 후 호출합니다. (?bookIds=1,2)")
+    @Override
     @DeleteMapping("/payment-complete")
     public ApiResponse<Void> clearAfterPayment(
             @AuthenticationPrincipal Long memberId,
