@@ -1,13 +1,11 @@
 package com.stacktion.textbook.global.exception;
 
-import com.stacktion.textbook.global.response.ApiResponse;
-import com.stacktion.textbook.global.response.ApiResponse.ErrorDetail;
-
 import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -23,6 +21,9 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import com.stacktion.textbook.global.response.ApiResponse;
+import com.stacktion.textbook.global.response.ApiResponse.ErrorDetail;
 
 /**
  * 어디서 예외가 나든 여기서 잡아서 ApiResponse 모양으로 바꿔 줍니다.
@@ -53,14 +54,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<ErrorDetail>> handleBadRequest(Exception e) {
         return toResponse(ErrorCode.INVALID_INPUT, ErrorCode.INVALID_INPUT.getMessage());
     }
-    
+
     /** 낙관적 락 충돌 (@Version): 다른 요청이 먼저 수정함 */
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public ResponseEntity<ApiResponse<ErrorDetail>> handleOptimisticLock(OptimisticLockingFailureException e) {
         log.warn("낙관적 락 충돌: {}", e.getMessage());
         return toResponse(ErrorCode.CONCURRENT_UPDATE, ErrorCode.CONCURRENT_UPDATE.getMessage());
     }
-    
+
     /**
      * 비관적 락 대기 실패: 주문이 몰려 정해진 시간(3초) 안에 재고 락을 잡지 못함, 또는 데드락
      * (MySQL 락 대기 시간 초과는 CannotAcquireLockException 으로 오는데, 이 예외의 부모 클래스예요)
@@ -98,7 +99,7 @@ public class GlobalExceptionHandler {
         return toResponse(ErrorCode.NOT_ACCEPTABLE, ErrorCode.NOT_ACCEPTABLE.getMessage());
     }
 
-    /** HttpRequestMethodNotSupportedException */
+    /** 지원하지 않는 HTTP 메서드 요청 (예: GET만 되는 주소에 POST) */
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiResponse<ErrorDetail>> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
         return toResponse(ErrorCode.METHOD_NOT_ALLOWED, ErrorCode.METHOD_NOT_ALLOWED.getMessage());
@@ -123,11 +124,11 @@ public class GlobalExceptionHandler {
         return toResponse(ErrorCode.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_SERVER_ERROR.getMessage());
     }
 
-    /** 잘못된 HTTP 요청 파라미터 처리 */
+    /** 잘못된 HTTP 요청 파라미터 (4xx는 400 INVALID_INPUT, 그 외는 500) */
     @ExceptionHandler(InvalidParameterException.class)
     public ResponseEntity<ApiResponse<ErrorDetail>> handleInvalidParameter(InvalidParameterException e) {
 
-        if (e.getErrorCode() == 400) {
+        if (HttpStatusCode.valueOf(e.getErrorCode()).is4xxClientError()) {
             return toResponse(ErrorCode.INVALID_INPUT, ErrorCode.INVALID_INPUT.getMessage());
         }
 
@@ -135,7 +136,7 @@ public class GlobalExceptionHandler {
         return toResponse(ErrorCode.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_SERVER_ERROR.getMessage());
     }
 
-    /** 리스트 요청 본문 검증 실패 */
+    /** 메서드 파라미터 검증 실패 (요청 값 오류는 400, 반환값 오류는 500) */
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ResponseEntity<ApiResponse<ErrorDetail>> handleMethodValidation(HandlerMethodValidationException e) {
 
