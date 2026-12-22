@@ -182,10 +182,24 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("잘못된 HTTP 요청 파라미터 처리(InvalidParameterException) 2 -> 500 INTERNAL_SERVER_ERROR")
-    void invalidParameter500() {
+    @DisplayName("잘못된 HTTP 요청 파라미터 처리(InvalidParameterException) 2 파라미터 개수 초과(413) -> 400 INVALID_INPUT")
+    void invalidParameterTooMany400() {
 
         InvalidParameterException e = new InvalidParameterException("테스트용 메시지", 413);
+
+        ResponseEntity<ApiResponse<ErrorDetail>> response = handler.handleInvalidParameter(e);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().success()).isFalse();
+        assertThat(response.getBody().data().code()).isEqualTo("INVALID_INPUT");
+        assertThat(response.getBody().message()).isEqualTo(ErrorCode.INVALID_INPUT.getMessage());
+    }
+
+    @Test
+    @DisplayName("잘못된 HTTP 요청 파라미터 처리(InvalidParameterException) 3 -> 500 INTERNAL_SERVER_ERROR")
+    void invalidParameter500() {
+
+        InvalidParameterException e = new InvalidParameterException("테스트용 메시지", 500);
 
         ResponseEntity<ApiResponse<ErrorDetail>> response = handler.handleInvalidParameter(e);
 
