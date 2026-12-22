@@ -182,8 +182,8 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("잘못된 HTTP 요청 파라미터 처리(InvalidParameterException) 2 파라미터 개수 초과(413) -> 400 INVALID_INPUT")
-    void invalidParameterTooMany400() {
+    @DisplayName("잘못된 HTTP 요청 파라미터 처리(InvalidParameterException) 2 요청 본문 크기 초과(413) -> 400 INVALID_INPUT")
+    void invalidParameterTooLarge400() {
 
         InvalidParameterException e = new InvalidParameterException("테스트용 메시지", 413);
 
