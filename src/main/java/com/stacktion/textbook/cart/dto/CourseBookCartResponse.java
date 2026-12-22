@@ -22,9 +22,9 @@ public class CourseBookCartResponse {
         String excludedMessage = createExcludedMessage();
 
         if (addedBookIds.isEmpty()) {
-            // 제외된 교재도 없다면 강좌에 교재 자체가 없는 경우
+            // 제외된 교재도 없다면 과정에 교재 자체가 없는 경우
             if (excludedMessage.isEmpty()) {
-                return "이 강좌에 등록된 교재가 없습니다.";
+                return "이 과정에 등록된 교재가 없습니다.";
             }
             return "담을 수 있는 교재가 없습니다." + excludedMessage;
         }

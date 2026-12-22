@@ -7,15 +7,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.stacktion.textbook.book.entity.Book;
-import com.stacktion.textbook.course.entity.Course;
-import com.stacktion.textbook.course.entity.CourseBook;
-import com.stacktion.textbook.course.repository.CourseBookRepository;
-import com.stacktion.textbook.course.repository.CourseRepository;
 import com.stacktion.textbook.cart.dto.CourseBookCartResponse;
 import com.stacktion.textbook.cart.entity.Cart;
 import com.stacktion.textbook.cart.entity.CartItem;
 import com.stacktion.textbook.cart.repository.CartItemRepository;
 import com.stacktion.textbook.cart.repository.CartRepository;
+import com.stacktion.textbook.course.entity.Course;
+import com.stacktion.textbook.course.entity.CourseBook;
+import com.stacktion.textbook.course.repository.CourseBookRepository;
+import com.stacktion.textbook.course.repository.CourseRepository;
 import com.stacktion.textbook.global.exception.CustomException;
 import com.stacktion.textbook.global.exception.ErrorCode;
 import com.stacktion.textbook.member.entity.Member;
@@ -28,7 +28,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class CourseBookCartService {
 
-    private final CourseRepository courseRepository; // 강좌 확인
+    private final CourseRepository courseRepository; // 과정 확인
     private final CourseBookRepository courseBookRepository; // 교재 확인
     private final MemberRepository memberRepository; // 회원 확인
     private final CartRepository cartRepository; // 장바구니 확인
@@ -41,11 +41,11 @@ public class CourseBookCartService {
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
 
-        // 강좌 ID 확인
+        // 과정 ID 확인
         Course course = courseRepository.findByIdAndActiveTrue(courseId)
                 .orElseThrow(() -> new CustomException(ErrorCode.COURSE_NOT_FOUND));
 
-        // 강좌와 연관된 책 찾기
+        // 과정과 연관된 책 찾기
         List<CourseBook> courseBooks = courseBookRepository.findPublicByCourseId(course.getId(), Book.Status.INACTIVE);
 
         // 장바구니 조회, 없다면 새로운 장바구니 생성
