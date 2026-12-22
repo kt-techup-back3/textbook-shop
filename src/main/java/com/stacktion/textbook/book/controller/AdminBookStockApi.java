@@ -89,15 +89,7 @@ public interface AdminBookStockApi {
                 description = "존재하지 않는 교재",
                 content = @Content(
                         mediaType = "application/json",
-                        examples = @ExampleObject(value = """
-                                {
-                                  "success": false,
-                                  "data": {
-                                    "code": "BOOK_NOT_FOUND"
-                                  },
-                                  "message": "교재를 찾을 수 없습니다."
-                                }
-                                """)
+                        examples = @ExampleObject(value = SwaggerExamples.BOOK_NOT_FOUND)
                 )
         ),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -178,15 +170,7 @@ public interface AdminBookStockApi {
                 description = "존재하지 않는 교재",
                 content = @Content(
                         mediaType = "application/json",
-                        examples = @ExampleObject(value = """
-                                {
-                                  "success": false,
-                                  "data": {
-                                    "code": "BOOK_NOT_FOUND"
-                                  },
-                                  "message": "교재를 찾을 수 없습니다."
-                                }
-                                """)
+                        examples = @ExampleObject(value = SwaggerExamples.BOOK_NOT_FOUND)
                 )
         ),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -200,5 +184,4 @@ public interface AdminBookStockApi {
     })
     @AdminOnlyErrors
     ApiResponse<BookStockAddResponse> updateStock(Long bookId, BookStockUpdateRequest request);
-
 }
