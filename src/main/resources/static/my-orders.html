@@ -44,6 +44,9 @@
     .status.PAID { color: #0F8B8D; background: #E6F4F4; }
     .status.PENDING_PAYMENT { color: #B45309; background: #FEF3C7; }
     .status.CANCELLED { color: #6B7280; background: #F3F4F6; }
+    .delivery { display: inline-block; margin-left: 6px; font-size: 11px; color: #1E2A4A; background: #EEF1F8; padding: 2px 8px; border-radius: 10px; }
+    .amount-line { font-size: 12px; color: #6B7280; font-weight: normal; margin-top: 2px; }
+    .amount-line.refund { color: #D14343; }
 
     .cancel-btn {
       padding: 6px 14px; border: 1px solid #D1D5DB; background: white; border-radius: 20px;
@@ -157,6 +160,7 @@
     const TOKEN_KEY = 'stacktion_jwt';
     const PAGE_SIZE = 10;
     const STATUS_TEXT = { PENDING_PAYMENT: '결제대기', PAID: '결제완료', CANCELLED: '취소' };
+    const DELIVERY_TEXT = { READY: '배송 대기', SHIPPING: '배송 중', DELIVERED: '배송 완료' };
     let currentPage = 0;
 
     function won(n) {
@@ -211,7 +215,7 @@
       const box = document.getElementById('content');
       box.innerHTML =
         '<table><thead><tr>' +
-        '<th>주문번호</th><th>주문 일시</th><th>상태</th><th>결제 금액</th><th></th>' +
+        '<th>주문번호</th><th>주문 일시</th><th>상태</th><th>주문 금액</th><th></th>' +
         '</tr></thead><tbody id="rows"></tbody></table>' +
         '<div class="pager"><button id="prev">이전</button><span id="page-info"></span><button id="next">다음</button></div>';
 
@@ -253,6 +257,10 @@
         tr.appendChild(priceCell);
         tr.appendChild(actionCell);
         rows.appendChild(tr);
+
+        if (order.status !== 'PENDING_PAYMENT') {
+          loadPaymentInfo(order.orderId, statusCell, priceCell, actionCell);
+        }
       });
 
       document.getElementById('page-info').textContent = (data.page + 1) + ' / ' + Math.max(data.totalPages, 1);
@@ -265,6 +273,35 @@
     // ================= 주문 취소 (사유 선택) =================
     //  - 서버가 재고를 되돌리고, 결제완료 주문이면 교재를 장바구니에 다시 담아 줌
     let cancelTarget = null;   // 지금 취소하려는 주문
+
+    // 결제 기록(결제·환불 금액, 배송 상태)을 주문 행에 덧붙인다
+    async function loadPaymentInfo(orderId, statusCell, priceCell, actionCell) {
+      const body = await authFetch('/api/orders/' + orderId + '/payment');
+      if (!body || !body.success) return;
+      const info = body.data;
+
+      if (info.deliveryStatus && DELIVERY_TEXT[info.deliveryStatus] && info.status === 'PAID') {
+        const badge = document.createElement('span');
+        badge.className = 'delivery';
+        badge.textContent = DELIVERY_TEXT[info.deliveryStatus];
+        statusCell.appendChild(badge);
+        if (info.deliveryStatus !== 'READY') {
+          actionCell.innerHTML = '';
+        }
+      }
+      if (info.paidAmount > 0) {
+        const paidLine = document.createElement('div');
+        paidLine.className = 'amount-line';
+        paidLine.textContent = '결제 ' + won(info.paidAmount);
+        priceCell.appendChild(paidLine);
+      }
+      if (info.refundAmount > 0) {
+        const refundLine = document.createElement('div');
+        refundLine.className = 'amount-line refund';
+        refundLine.textContent = '환불 ' + won(info.refundAmount);
+        priceCell.appendChild(refundLine);
+      }
+    }
 
     function openCancel(order) {
       cancelTarget = order;

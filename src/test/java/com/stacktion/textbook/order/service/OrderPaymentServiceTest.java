@@ -17,6 +17,7 @@ import com.stacktion.textbook.member.repository.MemberRepository;
 import com.stacktion.textbook.order.dto.OrderCreateRequest;
 import com.stacktion.textbook.order.dto.OrderItemRequest;
 import com.stacktion.textbook.order.dto.OrderResponse;
+import com.stacktion.textbook.order.dto.PaymentInfoResponse;
 import com.stacktion.textbook.order.entity.OrderStatus;
 import com.stacktion.textbook.order.repository.OrderRepository;
 import java.util.List;
@@ -518,5 +519,58 @@ class OrderPaymentServiceTest {
                 .containsExactlyInAnyOrder(
                         tuple(javaBook.getId(), 3),
                         tuple(springBook.getId(), 2));
+    }
+
+    // =====================================================================
+    // 3. 결제 기록 조회
+    // =====================================================================
+
+    @Test
+    @DisplayName("결제 기록: 결제 전 0원 → 결제 후 결제 금액·배송 대기 → 취소 후 환불 금액")
+    void paymentInfo_followsOrderStatus() {
+        Book book = saveBook(15000, 10);
+        Long orderId = order(member.getId(), book.getId(), 2).orderId();
+
+        PaymentInfoResponse before = orderPaymentService.getPaymentInfo(member.getId(), orderId);
+        assertThat(before.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(before.deliveryStatus()).isNull();
+        assertThat(before.paidAmount()).isZero();
+        assertThat(before.refundAmount()).isZero();
+        assertThat(before.paidAt()).isNull();
+
+        orderPaymentService.payOrder(member.getId(), orderId, 30000);
+        PaymentInfoResponse paid = orderPaymentService.getPaymentInfo(member.getId(), orderId);
+        assertThat(paid.status()).isEqualTo("PAID");
+        assertThat(paid.deliveryStatus()).isEqualTo("READY");
+        assertThat(paid.paidAmount()).isEqualTo(30000);
+        assertThat(paid.refundAmount()).isZero();
+        assertThat(paid.paidAt()).isNotNull();
+
+        orderPaymentService.cancelOrder(member.getId(), orderId);
+        PaymentInfoResponse cancelled = orderPaymentService.getPaymentInfo(member.getId(), orderId);
+        assertThat(cancelled.status()).isEqualTo("CANCELLED");
+        assertThat(cancelled.paidAmount()).isEqualTo(30000);
+        assertThat(cancelled.refundAmount()).isEqualTo(30000);
+    }
+
+    @Test
+    @DisplayName("없는 주문의 결제 기록을 조회하면 ORDER_NOT_FOUND")
+    void paymentInfo_orderNotFound() {
+        CustomException e = assertThrows(CustomException.class,
+                () -> orderPaymentService.getPaymentInfo(member.getId(), 999999L));
+
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("남의 주문의 결제 기록을 조회하면 FORBIDDEN")
+    void paymentInfo_othersOrder() {
+        Book book = saveBook(10000, 10);
+        Long orderId = order(otherMember.getId(), book.getId(), 1).orderId();
+
+        CustomException e = assertThrows(CustomException.class,
+                () -> orderPaymentService.getPaymentInfo(member.getId(), orderId));
+
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN);
     }
 }

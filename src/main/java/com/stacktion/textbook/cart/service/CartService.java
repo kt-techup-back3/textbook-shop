@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,7 +71,13 @@ public class CartService {
         // (4) 내 장바구니 찾기. 아직 없으면 새로 만든다
         Cart cart = cartRepository.findByMemberId(member.getId()).orElse(null);
         if (cart == null) {
-            cart = cartRepository.save(Cart.createCart(member));
+            // 같은 회원이 동시에 처음 담으면 장바구니가 두 개 만들어지려다 unique 제약에 걸린다
+            // → 500 대신 "다시 시도해 주세요"(409) 로 알려준다
+            try {
+                cart = cartRepository.saveAndFlush(Cart.createCart(member));
+            } catch (DataIntegrityViolationException e) {
+                throw new CustomException(ErrorCode.CONCURRENT_UPDATE);
+            }
         }
 
         // (5) 이 교재가 이미 장바구니에 있는지 확인
@@ -93,8 +100,14 @@ public class CartService {
         checkQuantityLimit(quantity);
         checkBookCanBuy(book, quantity);
         CartItem newCartItem = CartItem.createCartItem(cart, book, quantity);
-        CartItem savedCartItem = cartItemRepository.save(newCartItem);
-        return savedCartItem.getId();
+        // 같은 교재를 동시에 처음 담으면 (장바구니, 교재) unique 제약에 걸린다
+        // → 500 대신 "다시 시도해 주세요"(409) 로 알려준다. 먼저 들어간 요청은 정상 저장된다
+        try {
+            CartItem savedCartItem = cartItemRepository.saveAndFlush(newCartItem);
+            return savedCartItem.getId();
+        } catch (DataIntegrityViolationException e) {
+            throw new CustomException(ErrorCode.CONCURRENT_UPDATE);
+        }
     }
 
     // =====================================================================
