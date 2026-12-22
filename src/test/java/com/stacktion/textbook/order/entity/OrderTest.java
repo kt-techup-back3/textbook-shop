@@ -3,6 +3,7 @@ package com.stacktion.textbook.order.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.stacktion.textbook.book.entity.Book;
 import com.stacktion.textbook.global.exception.CustomException;
 import com.stacktion.textbook.global.exception.ErrorCode;
 import com.stacktion.textbook.member.entity.Member;
@@ -174,5 +175,53 @@ class OrderTest {
 
         assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_ORDER_STATUS);
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    }
+
+    // ===== 결제·환불 금액 =====
+
+    private void addBook(int price, int quantity) {
+        Book book = new Book("자바의 정석", "저자", "출판사", "9780000000001", "IT", "설명",
+                price, 100, null, Book.Status.ON_SALE);
+        order.addItem(book, quantity);
+    }
+
+    @Test
+    @DisplayName("결제 전: 결제 0원, 환불 0원")
+    void amounts_beforePayment() {
+        addBook(15000, 2);
+
+        assertThat(order.getPaidAmount()).isZero();
+        assertThat(order.getRefundAmount()).isZero();
+    }
+
+    @Test
+    @DisplayName("결제 후: 결제 금액 = 총 금액, 환불 0원")
+    void amounts_paid() {
+        addBook(15000, 2);
+        order.markPaid();
+
+        assertThat(order.getPaidAmount()).isEqualTo(30000);
+        assertThat(order.getRefundAmount()).isZero();
+    }
+
+    @Test
+    @DisplayName("결제 후 취소: 결제 금액과 환불 금액 모두 총 금액")
+    void amounts_paidThenCancelled() {
+        addBook(15000, 2);
+        order.markPaid();
+        order.markCancelled();
+
+        assertThat(order.getPaidAmount()).isEqualTo(30000);
+        assertThat(order.getRefundAmount()).isEqualTo(30000);
+    }
+
+    @Test
+    @DisplayName("결제 없이 취소: 결제·환불 모두 0원")
+    void amounts_cancelledWithoutPayment() {
+        addBook(15000, 2);
+        order.markCancelled();
+
+        assertThat(order.getPaidAmount()).isZero();
+        assertThat(order.getRefundAmount()).isZero();
     }
 }

@@ -116,6 +116,16 @@ public class Order extends BaseTimeEntity {
                 || this.deliveryStatus == DeliveryStatus.DELIVERED;
     }
 
+    /** 결제한 금액 (결제한 적 없으면 0) */
+    public int getPaidAmount() {
+        return this.paidAt == null ? 0 : this.totalPrice;
+    }
+
+    /** 환불한 금액 (결제 후 취소한 주문만 총 금액, 나머지는 0) */
+    public int getRefundAmount() {
+        return (this.paidAt != null && this.status == OrderStatus.CANCELLED) ? this.totalPrice : 0;
+    }
+
     /**
      * 주문 취소로 바꾸기
      * 이미 취소됐거나 배송이 시작된(배송 중·배송 완료) 주문이면 409 (INVALID_ORDER_STATUS)

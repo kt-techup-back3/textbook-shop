@@ -6,10 +6,12 @@ import com.stacktion.textbook.cart.service.CartService;
 import com.stacktion.textbook.global.exception.CustomException;
 import com.stacktion.textbook.global.exception.ErrorCode;
 import com.stacktion.textbook.order.dto.OrderResponse;
+import com.stacktion.textbook.order.dto.PaymentInfoResponse;
 import com.stacktion.textbook.order.entity.Order;
 import com.stacktion.textbook.order.entity.OrderItem;
 import com.stacktion.textbook.order.entity.OrderStatus;
 import com.stacktion.textbook.order.repository.OrderLockRepository;
+import com.stacktion.textbook.order.repository.OrderRepository;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -42,6 +44,7 @@ public class OrderPaymentService {
     private final OrderLockRepository orderLockRepository;
     private final BookLockRepository bookLockRepository;
     private final CartService cartService;
+    private final OrderRepository orderRepository;
 
     // =====================================================================
     // 1. 모의 결제
@@ -139,6 +142,21 @@ public class OrderPaymentService {
         }
 
         return OrderResponse.from(order);
+    }
+
+    // =====================================================================
+    // [결제 기록 조회] 결제 금액 · 환불 금액 · 배송 상태
+    //    - 읽기만 하므로 락을 잡지 않는다
+    //    - 주문이 없으면 404, 다른 사람 주문이면 403
+    // =====================================================================
+    @Transactional(readOnly = true)
+    public PaymentInfoResponse getPaymentInfo(Long memberId, Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
+        if (!order.getMember().getId().equals(memberId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+        return PaymentInfoResponse.from(order);
     }
 
     // =====================================================================
