@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class CourseBookCartResponseTest {
 
     @Test
-    @DisplayName("강좌에 등록된 교재가 없는지 확인")
+    @DisplayName("과정에 등록된 교재가 없는지 확인")
     void absentBooksInCourse() {
 
         // given
@@ -20,7 +20,7 @@ class CourseBookCartResponseTest {
         String message = response.createMessage();
 
         // then
-        assertEquals("이 강좌에 등록된 교재가 없습니다.", message);
+        assertEquals("이 과정에 등록된 교재가 없습니다.", message);
     }
 
     @Test

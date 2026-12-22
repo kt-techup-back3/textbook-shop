@@ -179,9 +179,9 @@ class CourseBookCartServiceTest {
 
     }
 
-    // 4. 강좌가 없으면 COURSE_NOT_FOUND 반환
+    // 4. 과정이 없으면 COURSE_NOT_FOUND 반환
     @Test
-    @DisplayName("강좌가 없으면 COURSE_NOT_FOUND 반환")
+    @DisplayName("과정이 없으면 COURSE_NOT_FOUND 반환")
     void findNotCourse() {
 
         // given

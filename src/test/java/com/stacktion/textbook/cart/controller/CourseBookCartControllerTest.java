@@ -30,7 +30,7 @@ class CourseBookCartControllerTest {
 
 
     @Test
-    @DisplayName("강좌에 연결된 교재가 장바구니에 잘 담겼는지 테스트")
+    @DisplayName("과정에 연결된 교재가 장바구니에 잘 담겼는지 테스트")
     void courseBookCartSuccessfully() throws Exception {
 
         // given
