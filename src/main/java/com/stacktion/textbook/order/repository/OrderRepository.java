@@ -1,6 +1,9 @@
 package com.stacktion.textbook.order.repository;
 
 import com.stacktion.textbook.order.entity.Order;
+import com.stacktion.textbook.order.entity.OrderStatus;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,5 +30,18 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             """)
     Optional<Order> findDetailById(
             @Param("orderId") Long orderId
+    );
+
+    /** 기준 시각보다 먼저 만들어진 주문 번호 조회 (결제대기 자동 취소용, 오래된 주문부터) */
+    @Query("""
+            SELECT o.id
+            FROM Order o
+            WHERE o.status = :status
+              AND o.createdAt < :deadline
+            ORDER BY o.createdAt, o.id
+            """)
+    List<Long> findIdsByStatusCreatedBefore(
+            @Param("status") OrderStatus status,
+            @Param("deadline") LocalDateTime deadline
     );
 }

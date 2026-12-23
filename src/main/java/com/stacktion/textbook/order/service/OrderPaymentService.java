@@ -12,6 +12,7 @@ import com.stacktion.textbook.order.entity.OrderItem;
 import com.stacktion.textbook.order.entity.OrderStatus;
 import com.stacktion.textbook.order.repository.OrderLockRepository;
 import com.stacktion.textbook.order.repository.OrderRepository;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -40,6 +41,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class OrderPaymentService {
+
+    /** 자동 취소된 주문에 남는 취소 사유 (주문 내역에 그대로 보여줄 수 있어요) */
+    public static final String AUTO_CANCEL_REASON = "결제 시간 초과로 자동 취소";
 
     private final OrderLockRepository orderLockRepository;
     private final BookLockRepository bookLockRepository;
@@ -142,6 +146,27 @@ public class OrderPaymentService {
         }
 
         return OrderResponse.from(order);
+    }
+
+    // =====================================================================
+    // 3. 결제 시간이 지난 주문 한 건 자동 취소 (OrderAutoCancelService 가 불러요)
+    //    - 주문을 잠근 뒤 "아직 결제대기인지" 다시 확인한다
+    //      → 그사이 결제됐거나 이미 취소된 주문은 건드리지 않는다 (결제와 자동 취소는 둘 중 하나만 성공)
+    //    - 취소와 재고 복구는 위의 주문 취소를 그대로 사용한다
+    //    - 취소했으면 true, 취소할 대상이 아니면 false
+    // =====================================================================
+    @Transactional
+    public boolean cancelIfPaymentExpired(Long orderId, LocalDateTime deadline) {
+        Order order = orderLockRepository.findByIdForUpdate(orderId).orElse(null);
+
+        if (order == null
+                || order.getStatus() != OrderStatus.PENDING_PAYMENT
+                || !order.getCreatedAt().isBefore(deadline)) {
+            return false;
+        }
+
+        cancelOrder(order.getMember().getId(), orderId, AUTO_CANCEL_REASON);
+        return true;
     }
 
     // =====================================================================
