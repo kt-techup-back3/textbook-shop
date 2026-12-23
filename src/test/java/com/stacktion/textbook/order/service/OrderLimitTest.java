@@ -47,11 +47,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
  *  - 일부 주문이 시간 초과로 실패하는 것은 "한계"라서 테스트 실패로 보지 않고 숫자로 기록해요.
  *  - 대신 사람이 아무리 몰려도 재고는 정확해야 해요. (초과 판매 0건, 줄어든 재고 = 성공한 주문 수)
  *
- * 측정 결과 (12/23, 로컬 MySQL 8.0.46, DB 연결 10개, 연결 대기 최대 30초, 1회 측정)
- *  - 재고 충분: 1,000명은 전원 성공(23.7초), 3,000명부터 DB 연결 대기 시간 초과로 일부 실패
- *      3,000명 → 성공 1,879 / 5,000명 → 성공 1,922 / 10,000명 → 성공 1,540
- *  - 품절 몰림(재고 100): 10,000명까지 모두 100명 성공, 나머지는 재고 부족 (10,000명 18.8초)
- *  - 8개 상황 모두 초과 판매 0건, 락 시간 초과 0건
+ * 측정 결과 (12/23, 로컬 MySQL 8.0.46, DB 연결 10개, 연결 대기 최대 30초, 3회 측정)
+ *  - 재고 충분: 성공한 주문 수 (1회 / 2회 / 3회)
+ *       1,000명 →  1,000 /  1,000 /  1,000  (매번 전원 성공)
+ *       3,000명 →  1,879 /  3,000 /  3,000  (1회차만 일부 실패)
+ *       5,000명 →  1,922 /  5,000 /  5,000  (1회차만 일부 실패, 2·3회차는 약 28초로 30초 제한에 가까움)
+ *      10,000명 →  1,540 /  2,420 /  3,993  (매번 일부 실패)
+ *  - 실패는 모두 DB 연결 대기 30초 초과. 노트북 1대로 쟀고, 처리 속도에 따라 한계가 달라져요.
+ *  - 품절 몰림(재고 100): 10,000명까지 매번 100명만 성공, 나머지는 재고 부족
+ *  - 24번(8개 상황 × 3회) 모두 초과 판매 0건, 락 시간 초과 0건, 예상하지 못한 에러 0건
  *
  * ⚠️ 서버(Tomcat)를 거치지 않고 주문 서비스를 직접 불러요. API 전체 부하는 k6 로 따로 확인해요.
  * ⚠️ @Tag("load"): 오래 걸려서 GitHub CI 에서는 빼고, 이클립스에서 직접 실행해요.
@@ -131,6 +135,7 @@ class OrderLimitTest {
         CountDownLatch start = new CountDownLatch(1);
         CountDownLatch done = new CountDownLatch(userCount);
 
+        List<Thread> threads = new ArrayList<>();
         for (Long memberId : memberIds) {
             Thread thread = new Thread(() -> {
                 ready.countDown();
@@ -160,14 +165,21 @@ class OrderLimitTest {
                 }
             });
             thread.setDaemon(true);
-            thread.start();
+            threads.add(thread);
         }
 
-        assertThat(ready.await(120, TimeUnit.SECONDS)).as("모든 사람이 출발선에 섰는지").isTrue();
-        long startedAt = System.nanoTime();
-        start.countDown();   // 🏁 동시에 출발!
-        assertThat(done.await(10, TimeUnit.MINUTES)).as("10분 안에 모든 주문이 끝났는지").isTrue();
-        long totalMillis = (System.nanoTime() - startedAt) / 1_000_000;
+        long totalMillis;
+        try {
+            threads.forEach(Thread::start);
+            assertThat(ready.await(120, TimeUnit.SECONDS)).as("모든 사람이 출발선에 섰는지").isTrue();
+            long startedAt = System.nanoTime();
+            start.countDown();   // 🏁 동시에 출발!
+            assertThat(done.await(10, TimeUnit.MINUTES)).as("10분 안에 모든 주문이 끝났는지").isTrue();
+            totalMillis = (System.nanoTime() - startedAt) / 1_000_000;
+        } finally {
+            // 시간 초과로 테스트가 실패해도, 남은 스레드를 멈춘 뒤에 데이터를 지우러 가요
+            stopThreads(threads);
+        }
 
         int leftStock = bookRepository.findById(bookId).orElseThrow().getStockQuantity();
         int savedOrders = countSavedOrders();
@@ -185,10 +197,26 @@ class OrderLimitTest {
         SUMMARY.add(line);
         System.out.println(line);
 
+        // 시간 초과(한계)가 아닌, 예상하지 못한 에러는 없어야 해요
+        assertThat(otherError.get()).as("예상하지 못한 에러").isZero();
+
         // 재고 정확성: 실패한 주문이 있어도 이 세 가지는 꼭 맞아야 해요
         assertThat(oversold).as("초과 판매").isZero();
         assertThat(savedOrders).as("DB에 저장된 주문 = 성공한 주문").isEqualTo(success.get());
         assertThat(leftStock).as("남은 재고 = 처음 재고 - 성공한 주문").isEqualTo(stock - success.get());
+    }
+
+    /** 아직 끝나지 않은 스레드에 중단 신호를 보내고, 모두 합쳐 최대 60초까지 끝나기를 기다려요 */
+    private void stopThreads(List<Thread> threads) throws InterruptedException {
+        threads.forEach(Thread::interrupt);   // 이미 끝난 스레드에는 아무 영향이 없어요
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        for (Thread thread : threads) {
+            long leftMillis = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+            if (leftMillis <= 0) {
+                break;
+            }
+            thread.join(leftMillis);
+        }
     }
 
     private void countOther(AtomicInteger otherError, Throwable e) {
