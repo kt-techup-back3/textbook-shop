@@ -14,3 +14,8 @@ spring:
 # 테스트 전용 JWT 키 (테스트·CI에서만 사용, 실제 서버에서는 사용 금지)
 jwt:
   secret: "c3RhY2t0aW9uLXRlc3Qtb25seS1qd3Qta2V5LW5vdC1mb3ItcHJvZHVjdGlvbi11c2U="
+
+# 테스트 중에 자동 취소가 저절로 끼어들지 않게 꺼 둬요 (OrderAutoCancelTest 에서 직접 불러서 확인)
+app:
+  order:
+    auto-cancel-enabled: false

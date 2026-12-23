@@ -30,3 +30,11 @@ server:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+# 결제대기 주문 자동 취소
+# 시연할 때만 짧게 바꾸고 싶으면 application-local.yml 의 app 아래에 order 를 적어 주세요. (이 파일은 고치지 않기)
+app:
+  order:
+    auto-cancel-enabled: true
+    auto-cancel-minutes: 15       # 주문하고 15분 안에 결제하지 않으면 취소
+    auto-cancel-check-ms: 60000   # 1분마다 확인 (취소는 15~16분 사이에 돼요)
