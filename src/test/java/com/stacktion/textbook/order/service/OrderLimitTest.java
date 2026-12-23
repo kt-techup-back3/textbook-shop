@@ -131,6 +131,7 @@ class OrderLimitTest {
         CountDownLatch start = new CountDownLatch(1);
         CountDownLatch done = new CountDownLatch(userCount);
 
+        List<Thread> threads = new ArrayList<>();
         for (Long memberId : memberIds) {
             Thread thread = new Thread(() -> {
                 ready.countDown();
@@ -160,14 +161,21 @@ class OrderLimitTest {
                 }
             });
             thread.setDaemon(true);
-            thread.start();
+            threads.add(thread);
         }
 
-        assertThat(ready.await(120, TimeUnit.SECONDS)).as("모든 사람이 출발선에 섰는지").isTrue();
-        long startedAt = System.nanoTime();
-        start.countDown();   // 🏁 동시에 출발!
-        assertThat(done.await(10, TimeUnit.MINUTES)).as("10분 안에 모든 주문이 끝났는지").isTrue();
-        long totalMillis = (System.nanoTime() - startedAt) / 1_000_000;
+        long totalMillis;
+        try {
+            threads.forEach(Thread::start);
+            assertThat(ready.await(120, TimeUnit.SECONDS)).as("모든 사람이 출발선에 섰는지").isTrue();
+            long startedAt = System.nanoTime();
+            start.countDown();   // 🏁 동시에 출발!
+            assertThat(done.await(10, TimeUnit.MINUTES)).as("10분 안에 모든 주문이 끝났는지").isTrue();
+            totalMillis = (System.nanoTime() - startedAt) / 1_000_000;
+        } finally {
+            // 시간 초과로 테스트가 실패해도, 남은 스레드를 멈춘 뒤에 데이터를 지우러 가요
+            stopThreads(threads);
+        }
 
         int leftStock = bookRepository.findById(bookId).orElseThrow().getStockQuantity();
         int savedOrders = countSavedOrders();
@@ -185,10 +193,26 @@ class OrderLimitTest {
         SUMMARY.add(line);
         System.out.println(line);
 
+        // 시간 초과(한계)가 아닌, 예상하지 못한 에러는 없어야 해요
+        assertThat(otherError.get()).as("예상하지 못한 에러").isZero();
+
         // 재고 정확성: 실패한 주문이 있어도 이 세 가지는 꼭 맞아야 해요
         assertThat(oversold).as("초과 판매").isZero();
         assertThat(savedOrders).as("DB에 저장된 주문 = 성공한 주문").isEqualTo(success.get());
         assertThat(leftStock).as("남은 재고 = 처음 재고 - 성공한 주문").isEqualTo(stock - success.get());
+    }
+
+    /** 아직 끝나지 않은 스레드에 중단 신호를 보내고, 모두 합쳐 최대 60초까지 끝나기를 기다려요 */
+    private void stopThreads(List<Thread> threads) throws InterruptedException {
+        threads.forEach(Thread::interrupt);   // 이미 끝난 스레드에는 아무 영향이 없어요
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        for (Thread thread : threads) {
+            long leftMillis = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+            if (leftMillis <= 0) {
+                break;
+            }
+            thread.join(leftMillis);
+        }
     }
 
     private void countOther(AtomicInteger otherError, Throwable e) {
