@@ -51,9 +51,9 @@
 | FR-P03 | 결제완료 후 배송 대기 → 배송 중 → 배송 완료로 상태를 바꾼다. 관리자만 바꿀 수 있다 | 필수 | 완료 | 박제민 | `POST /api/admin/orders/{orderId}/delivery/start`, `.../complete` |
 | FR-P04 | 결제·환불 기록을 남기고 주문 내역에서 금액을 보여준다 | 필수 | 완료 | 박제민 | `GET /api/orders/{orderId}/payment` |
 | FR-P05 | 주문하고 15분 안에 결제하지 않으면 자동으로 취소하고 재고를 되돌린다 | 선택 | 완료 | 진형민 (화면 문구: 박제민) | 서버가 1분마다 실행 |
-| FR-R01 | 결제완료한 회원만 주문 상품당 1번 리뷰(별점 1\~5, 내용)를 쓴다 | 차별화 | 완료 | 유하진 | `POST /api/books/{bookId}/reviews` |
+| FR-R01 | 결제완료한 회원만 주문 상품당 1번 리뷰(별점 1\~5, 내용)를 쓴다. 판매중지된 교재에는 새 리뷰를 쓸 수 없다 | 차별화 | 완료 | 유하진 | `POST /api/books/{bookId}/reviews` |
 | FR-R02 | 작성자는 리뷰를 수정·삭제한다. 관리자도 삭제할 수 있다 | 차별화 | 완료 | 유하진 | `PATCH`, `DELETE /api/reviews/{reviewId}` |
-| FR-R03 | 교재별 리뷰 목록과 평균 별점·리뷰 수를 보여준다. 취소된 주문의 리뷰는 빠진다 | 차별화 | 완료 | 유하진 | `GET /api/books/{bookId}/reviews`, `.../ratings` |
+| FR-R03 | 교재별 리뷰 목록, 리뷰 상세, 평균 별점·리뷰 수를 보여준다. 취소된 주문의 리뷰는 빠진다 | 차별화 | 완료 | 유하진 | `GET /api/books/{bookId}/reviews`, `.../ratings`, `GET /api/reviews/{reviewId}` |
 | FR-R04 | 내가 쓴 리뷰 목록을 조회한다 | 차별화 | 완료 | 유하진 | `GET /api/members/me/reviews` |
 
 ## 업무 규칙
@@ -70,7 +70,7 @@
 | BR-06 | 취소는 결제대기·결제완료·배송 대기까지 가능, 배송 중부터 불가. 반품·부분 환불은 범위 밖 | 409 INVALID\_ORDER\_STATUS |
 | BR-07 | 취소하면 재고를 복구. 결제완료 주문은 전액 환불하고 교재를 장바구니로 되돌림(판매 중이 아니거나 재고가 없는 교재는 제외. 같은 교재가 있으면 수량을 합산하되, 재고와 교재당 최대 10권 중 작은 값까지만 담음). 결제대기 취소는 장바구니를 바꾸지 않음 | 이미 취소된 주문은 409, 재고 추가 복구 없음 |
 | BR-08 | 주문 생성, 결제, 취소는 각각 따로의 트랜잭션. 결제가 실패하면 클라이언트가 취소를 불러 재고를 되돌림 (ADR-002) | - |
-| BR-09 | 리뷰는 결제완료한 주문 상품에 1번만. 주문이 취소되면 리뷰는 남지만 공개 목록·평균 별점에서 빠짐 | 403 PURCHASE\_REQUIRED, 409 DUPLICATE\_REVIEW |
+| BR-09 | 리뷰는 결제완료한 주문 상품에 1번만. 판매중지 교재에는 새로 쓸 수 없음. 주문이 취소되면 리뷰는 남지만 공개 목록·공개 상세·평균 별점에서 빠지고, 내 리뷰 목록에서는 계속 볼 수 있음 | 403 PURCHASE\_REQUIRED, 409 DUPLICATE\_REVIEW, 판매중지 교재는 404 BOOK\_NOT\_FOUND, 취소된 주문의 공개 상세는 404 REVIEW\_NOT\_FOUND |
 | BR-10 | 재고 락은 최대 3초까지만 기다림. 넘으면 "다시 시도해 주세요" 응답 (ADR-001) | 409 CONCURRENT\_UPDATE |
 | BR-11 | 결제대기 주문은 15분이 지나면 자동 취소(확인 간격 1분, 실제로는 15\~16분 사이). 취소 사유는 "결제 시간 초과로 자동 취소". 결제와 동시에 겹치면 먼저 처리된 쪽만 성공 (ADR-002) | 취소된 뒤 결제하면 409 INVALID\_ORDER\_STATUS |
 
@@ -107,7 +107,7 @@
 | FR-O03 | `OrderQueryServiceTest`, `OrderQueryControllerTest`, `OrderQueryRepositoryTest` |
 | FR-P01\~P04, BR-03\~BR-07, NFR-03 | `OrderPaymentServiceTest`, `OrderPaymentControllerTest`, `OrderPaymentConcurrencyTest`, `OrderTest` |
 | FR-P05, BR-11 | `OrderAutoCancelTest` |
-| FR-R01\~R04, BR-09 | `ReviewServiceTest`, `ReviewControllerTest`, `ReviewRepositoryTest`, `ReviewTest`, `ReviewDtoTest` |
+| FR-R01\~R04, BR-09 | `ReviewIntegrationTest`, `ReviewServiceTest`, `ReviewControllerTest`, `ReviewRepositoryTest`, `ReviewTest`, `ReviewDtoTest` |
 | NFR-05 | `GlobalExceptionHandlerTest`, Postman 컬렉션 공통 테스트 |
 | NFR-08 | `ArchitectureTest` |
 | 전체 흐름 (가입 → 장바구니 → 주문 → 결제 → 취소) | Postman E2E 컬렉션 `docs/postman` (86개 테스트) |
