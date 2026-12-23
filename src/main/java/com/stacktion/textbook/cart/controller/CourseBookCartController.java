@@ -10,7 +10,6 @@ import com.stacktion.textbook.cart.dto.CourseBookCartResponse;
 import com.stacktion.textbook.cart.service.CourseBookCartService;
 import com.stacktion.textbook.global.response.ApiResponse;
 
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
@@ -18,22 +17,18 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/cart-items")
 @RequiredArgsConstructor
-public class CourseBookCartController {
+public class CourseBookCartController implements CourseBookCartApi {
 
     private final CourseBookCartService courseBookCartService;
 
     // 교재 세트를 장바구니에 담기
-    @Operation(summary = "교재 세트 담기",
-            description = """
-                    과정에 연관된 교재 세트를 장바구니에 담습니다.
-                    판매 중이 아닌 교재(품절·판매 중지)와 이미 장바구니에 담긴 교재는 담기지 않습니다.
-                    """)
+    @Override
     @PostMapping("/courses/{courseId}")
     public ApiResponse<CourseBookCartResponse> addCartCourseSet(@AuthenticationPrincipal Long memberId,
             @PathVariable("courseId") Long courseId) {
+
         CourseBookCartResponse response = courseBookCartService.addCourseBooks(memberId, courseId);
 
         return ApiResponse.ok(response, response.createMessage());
-
     }
 }
