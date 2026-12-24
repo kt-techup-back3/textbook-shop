@@ -83,10 +83,10 @@
 | NFR-01 동시성 | 같은 교재에 주문이 몰려도 재고를 넘어 팔지 않는다 | 초과 판매 0건 | 100·300·500명과 1,000\~10,000명 동시 주문 테스트 모두 0건 (비관적 락, ADR-001) |
 | NFR-02 성능 | 몰리는 상황에서도 주문을 오래 잡아두지 않는다 | 재고 락 대기 최대 3초 | 교재 1권당 초당 약 70\~85건 처리, 500명에서 처리 시간 최대 2.3초, 락 대기 실패 0건. 한계 테스트(3회): 1,000명은 매번 전원 성공, 5,000명은 3번 중 2번 전원 성공, 10,000명은 매번 일부가 DB 연결 대기(30초) 초과로 실패. k6 API 부하 테스트는 진행 중(구용진) |
 | NFR-03 데이터 정합성 | 주문·결제·취소가 중간에 실패해도 재고와 상태가 어긋나지 않는다 | 실패 시 전체 롤백, 중복 결제·취소 1번만 성공 | 같은 주문 10번 동시 결제·취소 → 1번만 성공, 결제와 자동 취소가 겹쳐도 하나만 성공 (ADR-002) |
-| NFR-04 보안 | 비밀번호·서명키를 안전하게 다루고, 남의 자원에 접근할 수 없다 | BCrypt, JWT, 서명키는 코드 밖에, 본인 확인 403 | 「STACKTION 인증·권한 설계」 문서와 권한 테스트 |
+| NFR-04 보안 | 비밀번호·서명키를 안전하게 다루고, 남의 자원에 접근할 수 없다 | BCrypt, JWT, 서명키는 코드 밖에, 본인 확인 403 | 「STACKTION 인증·권한 설계」 문서, 권한 테스트, JWT 위조·만료 테스트(모두 401) |
 | NFR-05 오류 형식 | 모든 응답은 같은 모양이고, 실패는 상황에 맞는 HTTP 코드와 에러 코드를 준다 | `{ success, data, message }`, ErrorCode 27개 | Postman 공통 테스트가 모든 실패 응답의 모양을 검사 |
 | NFR-06 API 문서 | API마다 요청·응답·에러 예시를 문서로 본다 | Swagger(springdoc) + `docs/API.md` | Swagger 공통 오류 구조 적용 (#60). 설명 분리는 컨트롤러 12개 중 9개 완료, 나머지는 코드 마감 후 정리 |
-| NFR-07 테스트 | 기능·흐름을 자동 테스트로 검증한다 | PR마다 CI 테스트 통과 후 머지 | JUnit 단위·통합 테스트, JaCoCo 라인 커버리지 96.1%(12/22 기준), Postman E2E 86개를 CI에서 Newman으로 실행 |
+| NFR-07 테스트 | 기능·흐름을 자동 테스트로 검증한다 | PR마다 CI 테스트 통과 후 머지 | JUnit 단위·통합 테스트, JaCoCo 라인 커버리지 96.1%(12/22 기준), Postman E2E 95개를 CI에서 Newman으로 실행 |
 | NFR-08 구조 | 팀원이 달라도 같은 구조(도메인형 패키지 + 3계층)를 지킨다 | 계층·도메인 의존 규칙 위반 0건 | ArchUnit 규칙 9개를 CI에서 검사 |
 
 ## 요구사항 추적
@@ -95,22 +95,22 @@
 
 | 요구사항 | 확인하는 테스트 |
 | --- | --- |
-| FR-M01\~M04, NFR-04 | `MemberServiceTest`, `MemberControllerTest`, `AdminAuthorizationTest`, `AdminAccountInitializerTest` |
+| FR-M01\~M04, NFR-04 | `MemberServiceTest`, `MemberControllerTest`, `AdminAuthorizationTest`, `JwtForgeryTest`, `AdminAccountInitializerTest` |
 | FR-B01\~B02 | `BookServiceTest`, `BookRepositoryTest`, `BookTest` |
 | FR-B03\~B04 | `AdminBookServiceTest`, `AdminBookControllerTest`, `BookCreateRequestTest`, `BookUpdateRequestTest`, `BookStatusUpdateRequestTest` |
 | FR-B05 | `AdminBookStockServiceTest`, `AdminBookStockControllerTest` |
 | FR-C01\~C02 | `CourseServiceTest`, `CourseRepositoryTest`, `CourseBookRepositoryTest`, `CourseTest`, `CourseBookTest` |
 | FR-T01\~T05, BR-01 | `CartServiceTest`, `CartConcurrencyTest`, `CartOrderFlowTest` |
 | FR-T06 | `CourseBookCartServiceTest`, `CourseBookCartControllerTest`, `CourseBookCartResponseTest` |
-| FR-O01, BR-01, BR-02 | `OrderServiceTest` (10권 제한, 합산, int 넘침 포함) |
+| FR-O01, BR-01, BR-02 | `OrderServiceTest` (10권 제한, 합산, int 넘침 포함), `OrderRollbackTest` |
 | FR-O02, NFR-01, NFR-02, BR-10 | `OrderConcurrencyTest`, `OrderLoadTest`·`OrderLimitTest`·`LockTimeoutTest`(로컬 실행, CI 제외) |
 | FR-O03 | `OrderQueryServiceTest`, `OrderQueryControllerTest`, `OrderQueryRepositoryTest` |
-| FR-P01\~P04, BR-03\~BR-07, NFR-03 | `OrderPaymentServiceTest`, `OrderPaymentControllerTest`, `OrderPaymentConcurrencyTest`, `OrderTest` |
+| FR-P01\~P04, BR-03\~BR-07, NFR-03 | `OrderPaymentServiceTest`, `OrderPaymentControllerTest`, `OrderPaymentConcurrencyTest`, `OrderTest`, `DeliveryCancelApiTest` |
 | FR-P05, BR-11 | `OrderAutoCancelTest` |
 | FR-R01\~R04, BR-09 | `ReviewIntegrationTest`, `ReviewServiceTest`, `ReviewControllerTest`, `ReviewRepositoryTest`, `ReviewTest`, `ReviewDtoTest` |
 | NFR-05 | `GlobalExceptionHandlerTest`, Postman 컬렉션 공통 테스트 |
 | NFR-08 | `ArchitectureTest` |
-| 전체 흐름 (가입 → 장바구니 → 주문 → 결제 → 취소) | Postman E2E 컬렉션 `docs/postman` (86개 테스트) |
+| 전체 흐름 (가입 → 장바구니 → 주문 → 결제 → 취소) | Postman E2E 컬렉션 `docs/postman` (95개 테스트) |
 
 **남은 일**
 
