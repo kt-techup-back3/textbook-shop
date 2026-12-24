@@ -1,6 +1,7 @@
 package com.stacktion.textbook.order.controller;
 
 import com.stacktion.textbook.global.config.AdminOnlyErrors;
+import com.stacktion.textbook.global.config.SwaggerExamples;
 import com.stacktion.textbook.global.response.ApiResponse;
 import com.stacktion.textbook.order.dto.DeliveryStatusResponse;
 import com.stacktion.textbook.order.service.OrderDeliveryService;
@@ -50,9 +51,12 @@ public class AdminOrderDeliveryController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "존재하지 않는 주문",
                     content = @Content(mediaType = "application/json",
                             examples = @ExampleObject(value = ORDER_NOT_FOUND))),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "배송 대기 상태가 아님 (결제 전·취소·이미 배송 시작)",
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "배송 대기 상태가 아님 (결제 전·취소·이미 배송 시작), 동시 요청 충돌",
                     content = @Content(mediaType = "application/json",
-                            examples = @ExampleObject(value = INVALID_ORDER_STATUS)))
+                            examples = {
+                                    @ExampleObject(name = "처리할 수 없는 주문 상태", value = INVALID_ORDER_STATUS),
+                                    @ExampleObject(name = "동시 요청 충돌", value = SwaggerExamples.CONCURRENT_UPDATE)
+                            }))
     })
     @PostMapping("/{orderId}/delivery/start")
     public ResponseEntity<ApiResponse<DeliveryStatusResponse>> startShipping(@PathVariable("orderId") Long orderId) {
@@ -66,9 +70,12 @@ public class AdminOrderDeliveryController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "존재하지 않는 주문",
                     content = @Content(mediaType = "application/json",
                             examples = @ExampleObject(value = ORDER_NOT_FOUND))),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "배송 중 상태가 아님",
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "배송 중 상태가 아님, 동시 요청 충돌",
                     content = @Content(mediaType = "application/json",
-                            examples = @ExampleObject(value = INVALID_ORDER_STATUS)))
+                            examples = {
+                                    @ExampleObject(name = "처리할 수 없는 주문 상태", value = INVALID_ORDER_STATUS),
+                                    @ExampleObject(name = "동시 요청 충돌", value = SwaggerExamples.CONCURRENT_UPDATE)
+                            }))
     })
     @PostMapping("/{orderId}/delivery/complete")
     public ResponseEntity<ApiResponse<DeliveryStatusResponse>> completeDelivery(@PathVariable("orderId") Long orderId) {

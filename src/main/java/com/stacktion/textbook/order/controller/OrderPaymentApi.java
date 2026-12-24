@@ -65,6 +65,7 @@ public interface OrderPaymentApi {
     @Operation(summary = "모의 결제", description = """
             결제 대기 상태의 주문만 결제할 수 있습니다.
             amount가 주문 총 금액과 같아야 결제가 성공합니다. 다르면 결제 실패 오류가 발생하고 주문은 결제 대기 상태로 남습니다.
+            주문하고 15분 안에 결제하지 않으면 자동으로 취소되며, 취소된 주문을 결제하면 INVALID_ORDER_STATUS 입니다.
             결제가 완료되면 구매한 교재가 장바구니에서 삭제되고, 배송 상태는 '배송 대기'가 됩니다.
             """)
     @LoginRequiredErrors
@@ -105,6 +106,7 @@ public interface OrderPaymentApi {
             배송 중이거나 배송 완료된 주문, 이미 취소된 주문은 취소할 수 없습니다.
             취소하면 차감했던 재고가 복구됩니다.
             결제 완료 주문을 취소하면 교재가 장바구니에 다시 담깁니다. (판매중이 아니거나 재고가 없는 교재는 제외)
+            같은 순간에 장바구니 담기 등과 부딪히면 CONCURRENT_UPDATE 이며, 취소되지 않은 상태이므로 다시 시도하면 됩니다.
             body 의 reason 으로 취소 사유를 남길 수 있습니다. (생략 가능, 200자 이하)
             """)
     @LoginRequiredErrors
@@ -137,6 +139,7 @@ public interface OrderPaymentApi {
 
     @Operation(summary = "결제 기록 조회", description = """
             내 주문의 결제 금액, 환불 금액, 결제 시각, 배송 상태(배송 대기·배송 중·배송 완료)를 조회합니다.
+            취소된 주문은 취소 사유(cancelReason)도 나옵니다. 자동 취소된 주문은 "결제 시간 초과로 자동 취소"입니다.
             결제 전 주문은 결제 금액 0원, 결제 후 취소된 주문은 환불 금액이 결제 금액과 같습니다.
             """)
     @LoginRequiredErrors
