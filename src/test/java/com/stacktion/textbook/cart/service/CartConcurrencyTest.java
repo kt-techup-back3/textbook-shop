@@ -93,7 +93,8 @@ class CartConcurrencyTest {
         // 장바구니도, 장바구니 항목도 하나씩만 생긴다
         List<CartItem> items = findItems();
         assertThat(items).hasSize(1);
-        assertThat(items.get(0).getQuantity()).isBetween(1, result.success());
+        // 성공한 요청은 하나도 사라지지 않고 모두 수량으로 더해진다
+        assertThat(items.get(0).getQuantity()).isEqualTo(result.success());
     }
 
     @Test
