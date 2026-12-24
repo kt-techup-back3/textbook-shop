@@ -48,6 +48,9 @@ public class AdminOrderDeliveryController {
     @AdminOnlyErrors
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "배송 시작 성공"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "orderId 형식 오류",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(name = "값 형식 오류", value = SwaggerExamples.INVALID_INPUT))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "존재하지 않는 주문",
                     content = @Content(mediaType = "application/json",
                             examples = @ExampleObject(value = ORDER_NOT_FOUND))),
@@ -67,6 +70,9 @@ public class AdminOrderDeliveryController {
     @AdminOnlyErrors
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "배송 완료 처리 성공"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "orderId 형식 오류",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(name = "값 형식 오류", value = SwaggerExamples.INVALID_INPUT))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "존재하지 않는 주문",
                     content = @Content(mediaType = "application/json",
                             examples = @ExampleObject(value = ORDER_NOT_FOUND))),
