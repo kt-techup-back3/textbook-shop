@@ -9,7 +9,7 @@
 | 버전 | v1.4 |
 | 문서 상태 | 최종 제출용 (회귀 검증 완료) |
 
-12/18 확정 정책 및 PR #54·#55·#58에 이어 12/22 병합된 PR #73의 배송·결제 정보 조회 구현을 반영한다. 12/23 제공된 소스를 정적 대조했으며 실제 API 실행 검증은 수행하지 않았다. 12/23 병합된 PR #77의 자동 취소 구현을 12/24 제공 소스로 추가 대조했다. PR #81·#85의 장바구니 동시성 및 취소 복원 처리, PR #81의 취소 사유 반환을 추가 반영한다. PR #83의 주문 내역 결제 경로는 기존 결제 API를 사용하므로 상태 전환 구조는 유지한다.
+12/18 확정 정책 및 PR #54·#55·#58에 이어 12/22 병합된 PR #73의 배송·결제 정보 조회 구현을 반영한다. 12/23 소스를 정적 대조했으며 추가 API 검증 근거는 4장에 기록한다. 12/23 병합된 PR #77의 자동 취소 구현을 12/24 소스로 추가 대조했다. PR #81·#85의 장바구니 동시성 및 취소 복원 처리, PR #81의 취소 사유 반환을 추가 반영한다. PR #83의 주문 내역 결제 경로는 기존 결제 API를 사용하므로 상태 전환 구조는 유지한다.
 
 ## 상태 전환 다이어그램
 
@@ -100,28 +100,33 @@ stateDiagram-v2
 | OrderDeliveryService | 결제·취소와 동일한 주문 비관적 락 조회 사용, 엔티티에서 배송 전환 조건 검증 |
 | ReviewService / ReviewRepository | PAID 기준 유지. 배송 상태와 무관하게 기존 구매 자격 유지(기타 작성 조건 적용). 취소 주문·판매 중지 교재의 기존 리뷰는 공개 조회 및 별점 집계에서 제외하고 본인 목록에 보존 |
 | PaymentInfoResponse | Order 기반 결제·환불 금액 및 결제 일시·배송 상태·취소 사유 반환 |
-| OrderQueryController | 제공 소스 기준 DTO에 orderItemId 포함, 12/24 최신 Controller 재확인 결과 Swagger 예시 누락 유지(후속 보완) |
-| 추가 확인 범위 | 이번 문서 갱신에서 별도로 실행하지 않은 배송 단계별 취소·환불 API 응답 및 배송 시작과 취소의 경합 검증 |
+| OrderQueryController | 확인한 소스 기준 DTO에 orderItemId 포함, 12/24 최신 Controller 재확인 결과 Swagger 예시 누락 유지(후속 보완) |
+| 추가 확인 범위 | 배송 전환의 추가 예외 응답, 환불 금액 및 배송 시작과 취소의 경합 검증 |
 | CartService / CartItemRepository | 기존 항목 비관적 락, 신규 저장 예외 변환 및 취소 트랜잭션 연계 확인 |
-| 자동 취소 | PR #77 구현 정적 대조 완료. 실제 스케줄러 주기 및 시간 경계 별도 검증 |
+| 자동 취소 | PR #77 구현 정적 대조 완료. 팀장 로컬 서버 자동 취소 상태 확인 2건. 정확한 시간 경계 및 실행 간격 별도 검증 |
 
 배송 시작과 취소가 동일한 PAID / READY 주문에 동시에 요청되는 경우, 먼저 성공한 전환만 허용되고 후속 요청은 상태 검사 실패 시 409 INVALID_ORDER_STATUS, 락 충돌 시 409 CONCURRENT_UPDATE로 거부되는 것을 기대한다. 이는 소스의 락 및 상태 검사에 근거한 검증 기준이며 이번 문서 갱신에서 실제 동시성 테스트를 수행한 결과가 아니다.
 
-12/24 오전 develop 전체 회귀 테스트 913건 통과(실패 0, 제외 0, 18.763초). OrderAutoCancelTest는 5개 메서드, 반복 포함 14건으로 구성되며 16분 경과 취소·재고·사유, 생성 후 13분인 주문 유지, 결제완료 유지, 동시 자동 취소 10회 중 1회 성공, 결제와 자동 취소 경합 10회 반복의 상태·재고 정합성을 검증한다. 테스트는 스케줄러를 비활성화하고 서비스를 직접 호출하므로 실제 주기 실행 및 정확한 15분 경계는 별도 검증 대상이다.
+12/24 오전 develop 전체 회귀 테스트 913건 통과(실패 0, 제외 0, 18.763초). OrderAutoCancelTest는 5개 메서드, 반복 포함 14건으로 구성되며 16분 경과 취소·재고·사유, 생성 후 13분인 주문 유지, 결제완료 유지, 동시 자동 취소 10회 중 1회 성공, 결제와 자동 취소 경합 10회 반복의 상태·재고 정합성을 검증한다. 테스트는 스케줄러를 비활성화하고 서비스를 직접 호출하므로 이 테스트 자체는 실제 주기 실행 및 정확한 15분 경계를 검증하지 않는다.
 
 PR #81·#85 반영 후 CartConcurrencyTest 4개 메서드는 최초 담기·복원 시 성공 건수와 최종 수량의 일치, 기존 1권에 9건 동시 담기·복원 시 최종 10권을 검증한다. OrderPaymentServiceTest의 paymentInfo_autoCancelled는 자동 취소 사유 및 결제·환불 금액 0원을 검증한다. 서비스 호출 기반 테스트이며 실제 HTTP 응답 및 EX-24 전체 롤백을 직접 검증한 결과는 아니다. 팀 보고(PR #86) 기준 develop 8f4145f 전체 935건 통과, 라인 96.7%, 분기 95%이다. 이 결과는 PR #87 병합 전 기준이다.
 
-12/24 오후 작성자 직접 실행한 Gradle clean build 회귀 테스트 결과: 전체 942건 통과, 실패 0건, 제외 0건, 19.502초, 성공률 100%. PR #89 병합 이후 검증으로 기록하며, 기준 커밋은 병합 기록상 a32ebf3이다(로컬 HEAD 별도 확인 미제공). @Tag("load") 및 k6 별도 부하 테스트는 이 결과에 포함하지 않는다.
+PR #82의 DeliveryCancelApiTest는 @SpringBootTest와 MockMvc 기반 API 통합 테스트 4건으로 구성된다. 배송 중 및 배송 완료 주문 취소 시 409 INVALID_ORDER_STATUS, 주문 PAID 및 재고 8권 유지(초기 10권, 주문 2권)를 검증한다. 배송 대기 취소는 200, CANCELLED 및 재고 10권 복구를 검증한다. 일반 회원의 배송 시작은 403 FORBIDDEN이며 이후 취소 요청은 200임을 검증한다. 팀장 검증 보고 및 테스트 코드 대조에 근거하며, 배송 상태 필드 자체, 환불 금액 및 배송 시작·취소 동시 경합을 직접 검증한 결과는 아니다.
+
+12/24 팀장 로컬 서버 확인 결과, 11:25 생성 주문은 11:41에, 14:33 생성 주문은 14:49에 자동 취소된 상태를 확인했다. 실제 스케줄러 실행 사례 2건이며 정확한 취소 발생 시각, 15분 경계 또는 최대 16분 이내 처리 보장을 검증한 것은 아니다. 작성자 직접 실행 결과와 구분한다.
+
+12/24 오후 작성자 직접 실행한 Gradle clean build 회귀 테스트 결과: 전체 942건 통과, 실패 0건, 제외 0건, 19.502초, 성공률 100%. PR #89 병합 이후 검증으로 기록하며, 병합 기록상 기준 커밋은 a32ebf3이며 로컬 HEAD는 별도로 확인하지 않았다. @Tag("load") 및 k6 별도 부하 테스트는 이 결과에 포함하지 않는다.
 
 ## 5. 참고 근거
 
 - 2026.12.17 팀 회의록 및 2026.12.18 팀장 재공유 「후반기 역할 정리 (회의록 기준, 마감 12/24)」.
-- 12/21 제공 OrderService.java 및 PR #54·#55·#58 병합 기록.
-- 12/23 제공 Order.java, OrderStatus.java, DeliveryStatus.java, OrderPaymentService.java, OrderPaymentController.java, PaymentRequest.java, PaymentInfoResponse.java, AdminOrderDeliveryController.java, OrderDeliveryService.java, CartService.java, ErrorCode.java, SecurityConfig.java, ReviewService.java, ReviewRepository.java, OrderQueryController.java, OrderDetailResponse.java 및 PR #73 병합 기록.
+- 12/21 OrderService.java 및 PR #54·#55·#58 병합 기록.
+- 12/23 Order.java, OrderStatus.java, DeliveryStatus.java, OrderPaymentService.java, OrderPaymentController.java, PaymentRequest.java, PaymentInfoResponse.java, AdminOrderDeliveryController.java, OrderDeliveryService.java, CartService.java, ErrorCode.java, SecurityConfig.java, ReviewService.java, ReviewRepository.java, OrderQueryController.java, OrderDetailResponse.java 및 PR #73 병합 기록.
 - STACKTION BOOKS 사용자 시나리오 v1.5 (2026.12.24).
-- 12/24 제공 OrderAutoCancelService.java, OrderAutoCancelScheduler.java, OrderPaymentService.java, OrderRepository.java, OrderAutoCancelTest.java, application.yml 및 PR #77 병합 기록.
-- 12/24 사용자 제공 Gradle 전체 회귀 테스트 결과(오전).
-- 12/24 제공 CartService.java, CartItemRepository.java, OrderPaymentService.java, PaymentInfoResponse.java, CartConcurrencyTest.java, OrderPaymentServiceTest.java, OrderQueryController.java, my-orders.html, docs/API.md 및 PR #81·#83·#85 병합 기록.
+- 12/24 OrderAutoCancelService.java, OrderAutoCancelScheduler.java, OrderPaymentService.java, OrderRepository.java, OrderAutoCancelTest.java, application.yml 및 PR #77 병합 기록.
+- 12/24 작성자 실행 Gradle 전체 회귀 테스트 결과(오전).
+- 12/24 CartService.java, CartItemRepository.java, OrderPaymentService.java, PaymentInfoResponse.java, CartConcurrencyTest.java, OrderPaymentServiceTest.java, OrderQueryController.java, my-orders.html, docs/API.md 및 PR #81·#83·#85 병합 기록.
 - PR #86 팀 보고 회귀 테스트 결과(작성자 직접 실행과 구분).
 
-- 12/24 오후 사용자 제공 Gradle clean build 결과(942건) 및 PR #88·#89 병합 기록.
+- 12/24 오후 작성자 실행 Gradle clean build 결과(942건) 및 PR #88·#89 병합 기록.
+- PR #82 DeliveryCancelApiTest.java 및 PR #91 팀장 검토 의견(2026.12.24): 배송 취소 API 검증 및 로컬 서버 자동 취소 상태 확인 2건.
