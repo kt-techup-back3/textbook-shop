@@ -55,6 +55,12 @@
     .cancel-btn:hover { border-color: #D14343; color: #D14343; }
     .cancel-btn:disabled { color: #9CA3AF; cursor: default; border-color: #E5E7EB; }
 
+    .pay-btn {
+      padding: 6px 14px; border: 1px solid #0F8B8D; background: #0F8B8D; border-radius: 20px;
+      font-size: 12px; color: white; cursor: pointer; margin-right: 6px;
+    }
+    .pay-btn:disabled { background: #9CA3AF; border-color: #9CA3AF; cursor: default; }
+
     .pager { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
     .pager button {
       padding: 6px 14px; border: 1px solid #D1D5DB; background: white; border-radius: 20px; cursor: pointer;
@@ -243,6 +249,13 @@
         priceCell.textContent = won(order.totalPrice);
 
         const actionCell = document.createElement('td');
+        if (order.status === 'PENDING_PAYMENT') {
+          const payBtn = document.createElement('button');
+          payBtn.className = 'pay-btn';
+          payBtn.textContent = '결제하기';
+          payBtn.addEventListener('click', function () { payOrder(order, payBtn); });
+          actionCell.appendChild(payBtn);
+        }
         if (order.status === 'PENDING_PAYMENT' || order.status === 'PAID') {
           const btn = document.createElement('button');
           btn.className = 'cancel-btn';
@@ -268,6 +281,29 @@
       document.getElementById('next').disabled = data.page + 1 >= data.totalPages;
       document.getElementById('prev').addEventListener('click', function () { loadOrders(currentPage - 1); });
       document.getElementById('next').addEventListener('click', function () { loadOrders(currentPage + 1); });
+    }
+
+    // ================= 결제대기 주문 결제 (모의 결제) =================
+    //  - 실패해도 주문은 결제대기로 남아 다시 결제할 수 있음
+    //  - 그사이 자동 취소됐으면 서버가 409 로 막고, 목록을 새로 불러와 취소 상태를 보여줌
+    async function payOrder(order, payBtn) {
+      payBtn.disabled = true;   // 두 번 눌리지 않게
+      try {
+        const body = await authFetch('/api/orders/' + order.orderId + '/payment', {
+          method: 'POST',
+          body: JSON.stringify({ amount: order.totalPrice })
+        });
+        if (!body) return;
+        if (body.success) {
+          showNotice('주문번호 ' + order.orderId + ' 결제를 완료했어요. (' + won(order.totalPrice) + ')', false, false);
+        } else {
+          showNotice(body.message || '결제하지 못했어요.', false, true);
+        }
+        loadOrders(currentPage);
+      } catch (e) {
+        payBtn.disabled = false;
+        showNotice('결제하지 못했어요. 잠시 후 다시 시도해 주세요.', false, true);
+      }
     }
 
     // ================= 주문 취소 (사유 선택) =================
