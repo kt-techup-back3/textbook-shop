@@ -46,7 +46,7 @@ KT cloud TECH UP 백엔드 10월 개강반 · **3조 STACKTION** · 기본 프�
 | 확인한 것 | 결과 |
 | --- | --- |
 | 동시 주문 한계 테스트 (1,000 ~ 10,000명, 상황별 3회) | 24번 모두 **초과 판매 0건** |
-| k6 API 부하 테스트 (3초 분산 접속, 1회) | 5,000명까지 모두 성공, 초과 판매·서버 오류 0건 |
+| k6 API 부하 테스트 (3초 분산 접속, 시나리오별 5회) | 5,000명까지 모두 성공, 교재 1권당 초당 약 370건(로컬 PC 1대 기준), 초과 판매·서버 오류 0건 |
 | 자동 테스트 (12/24) | JUnit **942개** 모두 통과 ([#89](https://github.com/kt-techup-back3/textbook-shop/pull/89) 병합 후) |
 | 테스트 커버리지 (12/24, `57879de`) | 라인 **96.7%**, 분기 95% |
 | E2E (Postman + Newman) | 검증 95개를 PR마다 CI에서 실행 |
@@ -161,6 +161,8 @@ MySQL
 | [API 명세](docs/API.md) | 전체 API의 요청·응답·에러 코드 |
 | [요구사항 명세서](docs/design/requirements.md) | 기능·비기능 요구사항과 확인 결과 |
 | [인증·권한 설계](docs/design/auth-design.md) | JWT, 권한, 접근 규칙 |
+| [사용자 시나리오](docs/design/user-scenario.md) | 회원가입부터 주문·결제·배송·리뷰까지 사용자 흐름과 예외 시나리오 |
+| [주문 상태 전환](docs/design/order-state-transition.md) | 주문·배송 상태와 전환 조건, 금지 전환 |
 | [ADR-001](docs/adr/ADR-001-stock-concurrency.md) | 재고 동시성 제어 방식 비교와 선택 |
 | [ADR-002](docs/adr/ADR-002-order-payment-transaction.md) | 주문·결제 트랜잭션 범위와 롤백 기준 |
 | [k6 실행 방법](k6/README.md) | 부하 테스트 준비와 실행 |

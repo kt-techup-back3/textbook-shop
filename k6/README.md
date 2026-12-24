@@ -76,6 +76,7 @@ k6 run -e VUS=1000 -e BOOK_ID=<교재ID> -e SPREAD=3 k6/order-load.js
 - `iteration_duration`에는 SPREAD로 기다린 시간이 섞여 있어요.
 - 재고부족(409)도 `http_req_failed`에 실패로 잡혀요.
 - `order_other_error`가 전부 401이면 테스트 계정 가입을 확인하세요.
+- 1만 명처럼 동시 연결이 8,192개를 넘으면 Tomcat 기본 한도에 걸려 일부가 연결 거부(상태 0)돼요. 한도를 확인하려면 측정용 설정에 `server.tomcat.max-connections: 12000`을 넣으세요.
 
 ### 오류 원인 세기 (선택)
 
