@@ -104,6 +104,13 @@
     const TOKEN_KEY = 'stacktion_jwt';
     const STATUS_TEXT = { PENDING_PAYMENT: '결제대기', PAID: '결제완료', CANCELLED: '취소' };
 
+    // 주문 상태마다 맨 위에 보여줄 안내 (주문 내역에서 결제대기·취소 주문을 눌러도 이 화면이 열려요)
+    const HEADLINE = {
+      PAID: { icon: '🎉', title: '주문이 완료되었습니다', text: '교재는 강의 시작 전에 받아보실 수 있어요.', amount: '결제 금액' },
+      PENDING_PAYMENT: { icon: '⏳', title: '아직 결제하지 않은 주문이에요', text: '주문 내역에서 결제할 수 있어요. 15분 안에 결제하지 않으면 자동 취소돼요.', amount: '결제 예정 금액' },
+      CANCELLED: { icon: '🧾', title: '취소된 주문이에요', text: '취소 사유와 환불 금액은 주문 내역에서 확인할 수 있어요.', amount: '주문 금액' }
+    };
+
     function won(n) {
       return Number(n).toLocaleString('ko-KR') + '원';
     }
@@ -151,21 +158,31 @@
       const main = document.getElementById('content');
       main.innerHTML =
         '<div class="done">' +
-        '  <div class="icon">🎉</div>' +
-        '  <h1>주문이 완료되었습니다</h1>' +
-        '  <p>교재는 강의 시작 전에 받아보실 수 있어요.</p>' +
+        '  <div class="icon" id="o-icon"></div>' +
+        '  <h1 id="o-title"></h1>' +
+        '  <p id="o-text"></p>' +
         '</div>' +
         '<div class="box">' +
         '  <div class="row"><span>주문번호</span><strong id="o-id"></strong></div>' +
         '  <div class="row"><span>주문 상태</span><strong class="status" id="o-status"></strong></div>' +
         '  <div class="row"><span>주문 일시</span><strong id="o-date"></strong></div>' +
         '  <div class="items" id="o-items"></div>' +
-        '  <div class="total"><span>결제 금액</span><strong id="o-total"></strong></div>' +
+        '  <div class="total"><span id="o-amount-label"></span><strong id="o-total"></strong></div>' +
         '</div>' +
         '<div class="buttons">' +
         '  <a class="btn-shop" href="/my-books.html">계속 쇼핑하기</a>' +
         '  <a class="btn-orders" href="/my-orders.html">주문 내역 보기</a>' +
         '</div>';
+
+      const headline = HEADLINE[order.status] || HEADLINE.PAID;
+      document.getElementById('o-icon').textContent = headline.icon;
+      document.getElementById('o-title').textContent = headline.title;
+      document.getElementById('o-text').textContent = headline.text;
+      document.getElementById('o-amount-label').textContent = headline.amount;
+      if (order.status !== 'PAID') {
+        document.title = '주문 상세 | STACKTION BOOKS';
+        document.querySelector('.steps').hidden = true;   // "04 주문완료" 단계 표시는 결제한 주문에만
+      }
 
       document.getElementById('o-id').textContent = order.orderId;
       document.getElementById('o-status').textContent = STATUS_TEXT[order.status] || order.status;
