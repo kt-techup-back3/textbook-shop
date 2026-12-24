@@ -36,6 +36,7 @@ public interface CourseBookCartApi {
             description = """
                     과정에 연관된 교재 세트를 장바구니에 담습니다.
                     판매 중이 아닌 교재(품절·판매 중지)와 이미 장바구니에 담긴 교재는 담기지 않습니다.
+                    같은 회원이 동시에 담아 충돌하면 409이며, 다시 시도하면 됩니다.
                     """)
     @LoginRequiredErrors
     @ApiResponses({
@@ -59,7 +60,13 @@ public interface CourseBookCartApi {
                             examples = {
                                 @ExampleObject(name = "없는 과정", value = COURSE_NOT_FOUND),
                                 @ExampleObject(name = "없는 회원", value = MEMBER_NOT_FOUND)
-                            }))
+                            })),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "409",
+                    description = "동시 담기 충돌",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(name = "동시 담기 충돌", value = SwaggerExamples.CONCURRENT_UPDATE)))
     })
     ApiResponse<CourseBookCartResponse> addCartCourseSet(Long memberId, Long courseId);
 }

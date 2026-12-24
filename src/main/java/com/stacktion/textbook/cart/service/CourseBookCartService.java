@@ -3,6 +3,7 @@ package com.stacktion.textbook.cart.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,8 +50,7 @@ public class CourseBookCartService {
         List<CourseBook> courseBooks = courseBookRepository.findPublicByCourseId(course.getId(), Book.Status.INACTIVE);
 
         // 장바구니 조회, 없다면 새로운 장바구니 생성
-        Cart cart = cartRepository.findByMemberId(member.getId())
-                .orElseGet(() -> cartRepository.save(Cart.createCart(member)));
+        Cart cart = findOrCreateCart(member);
 
         // 장바구니에 교재 추가
         List<Long> addedBookIds = new ArrayList<>();
@@ -73,7 +73,7 @@ public class CourseBookCartService {
             }
 
             CartItem cartItem = CartItem.createCartItem(cart, book, 1);
-            cartItemRepository.save(cartItem);
+            saveNewCartItem(cartItem);
             addedBookIds.add(book.getId());
 
         }
@@ -82,5 +82,29 @@ public class CourseBookCartService {
 
     }
 
+    // 장바구니 찾기, 없으면 새로 만들기
+    // 같은 회원이 동시에 처음 담으면 장바구니가 두 개 만들어지려다 unique 제약에 걸린다 → 409
+    private Cart findOrCreateCart(Member member) {
+        Cart cart = cartRepository.findByMemberId(member.getId()).orElse(null);
+        if (cart != null) {
+            return cart;
+        }
+
+        try {
+            return cartRepository.saveAndFlush(Cart.createCart(member));
+        } catch (DataIntegrityViolationException e) {
+            throw new CustomException(ErrorCode.CONCURRENT_UPDATE);
+        }
+    }
+
+    // 장바구니 항목 저장
+    // 같은 교재를 동시에 처음 담으면 (장바구니, 교재) unique 제약에 걸린다 → 409
+    private void saveNewCartItem(CartItem cartItem) {
+        try {
+            cartItemRepository.saveAndFlush(cartItem);
+        } catch (DataIntegrityViolationException e) {
+            throw new CustomException(ErrorCode.CONCURRENT_UPDATE);
+        }
+    }
 }
 

@@ -77,7 +77,7 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 | 개별 삭제 | DELETE | `/api/cart-items/{cartItemId}` | O | cartItemId | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND | 박제민 |
 | 선택 삭제 | DELETE | `/api/cart-items` | O | cartItemIds (쿼리 `?cartItemIds=1,2`) | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND | 박제민 |
 | 품절·판매종료 삭제 | DELETE | `/api/cart-items/unavailable` | O | 없음 | 없음 (성공 메시지) | 401 UNAUTHORIZED | 박제민 |
-| 교재 세트 담기 | POST | `/api/cart-items/courses/{courseId}` | O | courseId | addedBookIds, soldOutBookIds, alreadyInCartBookIds | 400 INVALID_INPUT, 401 UNAUTHORIZED, 404 COURSE_NOT_FOUND, 404 MEMBER_NOT_FOUND | 구용진 |
+| 교재 세트 담기 | POST | `/api/cart-items/courses/{courseId}` | O | courseId | addedBookIds, soldOutBookIds, alreadyInCartBookIds | 400 INVALID_INPUT, 401 UNAUTHORIZED, 404 COURSE_NOT_FOUND, 404 MEMBER_NOT_FOUND, 409 CONCURRENT_UPDATE | 구용진 |
 | 체크아웃 | POST | `/api/cart-items/checkout` | O | cartItemIds (쿼리 `?cartItemIds=1,2`) | [{cartItemId, bookId, bookTitle, imageUrl, price, quantity, totalPrice, available, statusMessage}] (주문할 수 있는지 확인된 항목 목록) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND, 409 OUT_OF_STOCK, 409 BOOK_NOT_ON_SALE | 박제민 |
 | 결제 완료 항목 삭제 | DELETE | `/api/cart-items/payment-complete` | O | bookIds (쿼리 `?bookIds=1,2`) | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED | 박제민 |
 
