@@ -20,6 +20,7 @@ import com.stacktion.textbook.order.dto.OrderResponse;
 import com.stacktion.textbook.order.dto.PaymentInfoResponse;
 import com.stacktion.textbook.order.entity.OrderStatus;
 import com.stacktion.textbook.order.repository.OrderRepository;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -551,6 +552,22 @@ class OrderPaymentServiceTest {
         assertThat(cancelled.status()).isEqualTo("CANCELLED");
         assertThat(cancelled.paidAmount()).isEqualTo(30000);
         assertThat(cancelled.refundAmount()).isEqualTo(30000);
+    }
+
+    @Test
+    @DisplayName("결제 기록: 자동 취소된 주문은 취소 사유로 구분할 수 있고, 결제·환불 금액은 0원이다")
+    void paymentInfo_autoCancelled() {
+        Book book = saveBook(15000, 10);
+        Long orderId = order(member.getId(), book.getId(), 2).orderId();
+        assertThat(orderPaymentService.getPaymentInfo(member.getId(), orderId).cancelReason()).isNull();
+
+        orderPaymentService.cancelIfPaymentExpired(orderId, LocalDateTime.now().plusMinutes(1));
+
+        PaymentInfoResponse cancelled = orderPaymentService.getPaymentInfo(member.getId(), orderId);
+        assertThat(cancelled.status()).isEqualTo("CANCELLED");
+        assertThat(cancelled.cancelReason()).isEqualTo("결제 시간 초과로 자동 취소");
+        assertThat(cancelled.paidAmount()).isZero();
+        assertThat(cancelled.refundAmount()).isZero();
     }
 
     @Test

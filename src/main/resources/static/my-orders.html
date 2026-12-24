@@ -47,6 +47,7 @@
     .delivery { display: inline-block; margin-left: 6px; font-size: 11px; color: #1E2A4A; background: #EEF1F8; padding: 2px 8px; border-radius: 10px; }
     .amount-line { font-size: 12px; color: #6B7280; font-weight: normal; margin-top: 2px; }
     .amount-line.refund { color: #D14343; }
+    .status-line { font-size: 12px; color: #6B7280; margin-top: 4px; }
 
     .cancel-btn {
       padding: 6px 14px; border: 1px solid #D1D5DB; background: white; border-radius: 20px;
@@ -258,7 +259,9 @@
         tr.appendChild(actionCell);
         rows.appendChild(tr);
 
-        if (order.status !== 'PENDING_PAYMENT') {
+        if (order.status === 'PENDING_PAYMENT') {
+          addStatusLine(statusCell, '15분 안에 결제하지 않으면 자동 취소돼요');
+        } else {
           loadPaymentInfo(order.orderId, statusCell, priceCell, actionCell);
         }
       });
@@ -274,7 +277,15 @@
     //  - 서버가 재고를 되돌리고, 결제완료 주문이면 교재를 장바구니에 다시 담아 줌
     let cancelTarget = null;   // 지금 취소하려는 주문
 
-    // 결제 기록(결제·환불 금액, 배송 상태)을 주문 행에 덧붙인다
+    // 상태 배지 아래에 작은 안내 한 줄 (자동 취소 안내, 취소 사유)
+    function addStatusLine(statusCell, text) {
+      const line = document.createElement('div');
+      line.className = 'status-line';
+      line.textContent = text;
+      statusCell.appendChild(line);
+    }
+
+    // 결제 기록(결제·환불 금액, 배송 상태, 취소 사유)을 주문 행에 덧붙인다
     async function loadPaymentInfo(orderId, statusCell, priceCell, actionCell) {
       const body = await authFetch('/api/orders/' + orderId + '/payment');
       if (!body || !body.success) return;
@@ -288,6 +299,9 @@
         if (info.deliveryStatus !== 'READY') {
           actionCell.innerHTML = '';
         }
+      }
+      if (info.status === 'CANCELLED' && info.cancelReason) {
+        addStatusLine(statusCell, info.cancelReason);   // 자동 취소면 "결제 시간 초과로 자동 취소"
       }
       if (info.paidAmount > 0) {
         const paidLine = document.createElement('div');
