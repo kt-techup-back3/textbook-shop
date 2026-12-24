@@ -1735,6 +1735,168 @@
 					"response": []
 				}
 			]
+		},
+		{
+			"name": "5.권한·위조 토큰 (보안)",
+			"description": "일반 회원이 관리자 API를 부르거나, 토큰을 위조하면 막히는지 확인해요.\n1번(로그인)과 3번 폴더를 먼저 실행해야 해요. (accessToken, cartOrderId 사용)\n'배송 중이면 취소 불가'는 관리자 계정이 필요해서 JUnit(DeliveryCancelApiTest)으로 확인해요.",
+			"item": [
+				{
+					"name": "① [실패] 일반 회원이 배송 시작 → 403",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+									"pm.test('code = FORBIDDEN', () => pm.expect(pm.response.json().data.code).to.eql('FORBIDDEN'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/admin/orders/{{cartOrderId}}/delivery/start",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"admin",
+								"orders",
+								"{{cartOrderId}}",
+								"delivery",
+								"start"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{accessToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "② [실패] 권한을 ADMIN으로 바꾼 위조 토큰 → 401",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// 내 토큰의 권한을 USER → ADMIN 으로 바꿔요. 서명은 그대로라서 서버가 위조를 알아채야 해요.",
+									"const [header, payload, signature] = pm.collectionVariables.get('accessToken').split('.');",
+									"const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));",
+									"claims.role = 'ADMIN';",
+									"const forged = btoa(JSON.stringify(claims)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+									"pm.variables.set('forgedToken', [header, forged, signature].join('.'));   // 이 요청에서만 쓰고 저장하지 않아요"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+									"pm.test('code = UNAUTHORIZED', () => pm.expect(pm.response.json().data.code).to.eql('UNAUTHORIZED'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/admin/orders/{{cartOrderId}}/delivery/start",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"admin",
+								"orders",
+								"{{cartOrderId}}",
+								"delivery",
+								"start"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{forgedToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "③ [실패] 서명을 지운 토큰 → 401",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const [header, payload] = pm.collectionVariables.get('accessToken').split('.');",
+									"pm.variables.set('unsignedToken', header + '.' + payload + '.');"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+									"pm.test('code = UNAUTHORIZED', () => pm.expect(pm.response.json().data.code).to.eql('UNAUTHORIZED'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/admin/orders/{{cartOrderId}}/delivery/start",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"admin",
+								"orders",
+								"{{cartOrderId}}",
+								"delivery",
+								"start"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{unsignedToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
 		}
 	],
 	"variable": [
@@ -1828,4 +1990,4 @@
 			}
 		}
 	]
-}
+}
