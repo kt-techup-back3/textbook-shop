@@ -69,20 +69,11 @@ public class CartService {
                 .orElseThrow(() -> new CustomException(ErrorCode.BOOK_NOT_FOUND));
 
         // (4) 내 장바구니 찾기. 아직 없으면 새로 만든다
-        Cart cart = cartRepository.findByMemberId(member.getId()).orElse(null);
-        if (cart == null) {
-            // 같은 회원이 동시에 처음 담으면 장바구니가 두 개 만들어지려다 unique 제약에 걸린다
-            // → 500 대신 "다시 시도해 주세요"(409) 로 알려준다
-            try {
-                cart = cartRepository.saveAndFlush(Cart.createCart(member));
-            } catch (DataIntegrityViolationException e) {
-                throw new CustomException(ErrorCode.CONCURRENT_UPDATE);
-            }
-        }
+        Cart cart = findOrCreateCart(member);
 
         // (5) 이 교재가 이미 장바구니에 있는지 확인
-        CartItem cartItem = cartItemRepository.findByCartIdAndBookId(cart.getId(), book.getId())
-                .orElse(null);
+        //     있으면 잠그고 읽는다 → 동시에 또 담는 요청은 기다렸다가 늘어난 수량을 보고 더한다
+        CartItem cartItem = findCartItemForUpdate(cart.getId(), book.getId());
 
         if (cartItem != null) {
             // (5-1) 이미 있으면 → 기존 수량 + 새 수량 으로 재고 확인 후 수량 증가
@@ -99,15 +90,7 @@ public class CartService {
         // (5-2) 없으면 → 최대 수량·재고 확인 후 새 항목 저장
         checkQuantityLimit(quantity);
         checkBookCanBuy(book, quantity);
-        CartItem newCartItem = CartItem.createCartItem(cart, book, quantity);
-        // 같은 교재를 동시에 처음 담으면 (장바구니, 교재) unique 제약에 걸린다
-        // → 500 대신 "다시 시도해 주세요"(409) 로 알려준다. 먼저 들어간 요청은 정상 저장된다
-        try {
-            CartItem savedCartItem = cartItemRepository.saveAndFlush(newCartItem);
-            return savedCartItem.getId();
-        } catch (DataIntegrityViolationException e) {
-            throw new CustomException(ErrorCode.CONCURRENT_UPDATE);
-        }
+        return saveNewCartItem(CartItem.createCartItem(cart, book, quantity)).getId();
     }
 
     // =====================================================================
@@ -333,6 +316,50 @@ public class CartService {
     }
 
     // =====================================================================
+    // [공통] 회원의 장바구니 찾기. 아직 없으면 새로 만든다
+    //    - 같은 회원이 동시에 처음 담으면 장바구니가 두 개 만들어지려다 unique 제약에 걸린다
+    //      → 500 대신 "다시 시도해 주세요"(409) 로 알려준다
+    // =====================================================================
+    private Cart findOrCreateCart(Member member) {
+        Cart cart = cartRepository.findByMemberId(member.getId()).orElse(null);
+        if (cart != null) {
+            return cart;
+        }
+        try {
+            return cartRepository.saveAndFlush(Cart.createCart(member));
+        } catch (DataIntegrityViolationException e) {
+            throw new CustomException(ErrorCode.CONCURRENT_UPDATE);
+        }
+    }
+
+    // =====================================================================
+    // [공통] 장바구니에서 이 교재 항목을 "잠그고" 찾기 (없으면 null)
+    //    - 수량을 더하기 전에 잠가야 동시에 온 요청의 수량이 사라지지 않는다
+    //    - 번호를 먼저 찾고, 있을 때만 잠근다
+    //      (없는 항목을 바로 잠그면 MySQL 이 빈 자리를 잠가서 동시에 처음 담을 때 데드락이 날 수 있다)
+    // =====================================================================
+    private CartItem findCartItemForUpdate(Long cartId, Long bookId) {
+        Long cartItemId = cartItemRepository.findIdByCartIdAndBookId(cartId, bookId).orElse(null);
+        if (cartItemId == null) {
+            return null;
+        }
+        return cartItemRepository.findByIdForUpdate(cartItemId).orElse(null);
+    }
+
+    // =====================================================================
+    // [공통] 새 장바구니 항목 저장
+    //    - 같은 교재를 동시에 처음 담으면 (장바구니, 교재) unique 제약에 걸린다
+    //      → 500 대신 "다시 시도해 주세요"(409) 로 알려준다. 먼저 들어간 요청은 정상 저장된다
+    // =====================================================================
+    private CartItem saveNewCartItem(CartItem cartItem) {
+        try {
+            return cartItemRepository.saveAndFlush(cartItem);
+        } catch (DataIntegrityViolationException e) {
+            throw new CustomException(ErrorCode.CONCURRENT_UPDATE);
+        }
+    }
+
+    // =====================================================================
     // [공통] 내 장바구니 항목 찾기
     //    - 항목이 없으면 404 (CART_ITEM_NOT_FOUND)
     //    - 다른 사람의 항목이면 403 (FORBIDDEN)
@@ -360,6 +387,8 @@ public class CartService {
     //      (재고나 교재당 최대 수량보다 많아지면 둘 중 작은 수만큼만)
     //    - 판매중이 아니거나 재고가 0인 교재는 건너뛴다
     //      → 담기에 실패해도 주문 취소(재고 복구)는 그대로 성공해야 하므로 에러를 내지 않는다
+    //    - 단, 같은 순간에 장바구니 담기와 부딪히면 409 (CONCURRENT_UPDATE)
+    //      → 주문 취소도 함께 되돌아가므로(재고 그대로) 취소를 다시 누르면 된다
     // =====================================================================
     @Transactional
     public void restoreCartItemsAfterCancel(Long memberId, Map<Long, Integer> bookQuantities) {
@@ -373,10 +402,7 @@ public class CartService {
                 .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
 
         // (3) 내 장바구니 찾기. 없으면 새로 만든다
-        Cart cart = cartRepository.findByMemberId(member.getId()).orElse(null);
-        if (cart == null) {
-            cart = cartRepository.save(Cart.createCart(member));
-        }
+        Cart cart = findOrCreateCart(member);
 
         // (4) 교재마다 다시 담기
         for (Map.Entry<Long, Integer> entry : bookQuantities.entrySet()) {
@@ -385,8 +411,7 @@ public class CartService {
                 continue;   // 담을 수 없는 교재는 건너뛰기
             }
 
-            CartItem cartItem = cartItemRepository.findByCartIdAndBookId(cart.getId(), book.getId())
-                    .orElse(null);
+            CartItem cartItem = findCartItemForUpdate(cart.getId(), book.getId());
             // 다시 담을 수 있는 최대치 = 재고와 교재당 최대 수량 중 작은 값
             int maxQuantity = Math.min(book.getStockQuantity(), CartItem.MAX_QUANTITY_PER_BOOK);
             if (cartItem != null) {
@@ -394,7 +419,7 @@ public class CartService {
                 cartItem.updateQuantity((int) Math.min(sum, maxQuantity));
             } else {
                 int quantity = Math.min(entry.getValue(), maxQuantity);
-                cartItemRepository.save(CartItem.createCartItem(cart, book, quantity));
+                saveNewCartItem(CartItem.createCartItem(cart, book, quantity));
             }
         }
     }

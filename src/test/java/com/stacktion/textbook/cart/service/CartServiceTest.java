@@ -132,7 +132,7 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
         // save 가 불리면 id 를 붙여서 그대로 돌려준다 (DB 가 id 를 붙여 주는 것 흉내)
         when(cartItemRepository.saveAndFlush(any(CartItem.class))).thenAnswer(invocation -> {
             CartItem saved = invocation.getArgument(0);
@@ -162,7 +162,7 @@ class CartServiceTest {
             ReflectionTestUtils.setField(saved, "id", 100L);
             return saved;
         });
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
         when(cartItemRepository.saveAndFlush(any(CartItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         cartService.addCartItem(1L, createAddRequest(10L, 1));
@@ -181,13 +181,14 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(cartItem));
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(500L));
+        when(cartItemRepository.findByIdForUpdate(500L)).thenReturn(Optional.of(cartItem));
 
         Long cartItemId = cartService.addCartItem(1L, createAddRequest(10L, 1));
 
         assertThat(cartItemId).isEqualTo(500L);
         assertThat(cartItem.getQuantity()).isEqualTo(3);           // 2 + 1 = 3
-        verify(cartItemRepository, never()).save(any(CartItem.class));
+        verify(cartItemRepository, never()).saveAndFlush(any(CartItem.class));
     }
 
     @Test
@@ -217,7 +218,7 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(soldOutBook));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, 1)))
                 .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.BOOK_NOT_ON_SALE));
@@ -233,7 +234,7 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(inactiveBook));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, 1)))
                 .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.BOOK_NOT_ON_SALE));
@@ -250,7 +251,8 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(cartItem));
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(500L));
+        when(cartItemRepository.findByIdForUpdate(500L)).thenReturn(Optional.of(cartItem));
 
         // 2 + 2 = 4권 → 재고 3권보다 많다
         assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, 2)))
@@ -606,7 +608,8 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(cartItem));
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(500L));
+        when(cartItemRepository.findByIdForUpdate(500L)).thenReturn(Optional.of(cartItem));
 
         // 1 + Integer.MAX_VALUE 를 int 로 더하면 음수가 되어 검사를 통과해 버린다
         assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, Integer.MAX_VALUE)))
@@ -697,11 +700,11 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, 11)))
                 .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.CART_QUANTITY_EXCEEDED));
-        verify(cartItemRepository, never()).save(any());
+        verify(cartItemRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -715,7 +718,7 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
         when(cartItemRepository.saveAndFlush(any(CartItem.class))).thenReturn(saved);
 
         assertThat(cartService.addCartItem(1L, createAddRequest(10L, 10))).isEqualTo(500L);
@@ -732,7 +735,8 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(cartItem));
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(500L));
+        when(cartItemRepository.findByIdForUpdate(500L)).thenReturn(Optional.of(cartItem));
 
         assertThatThrownBy(() -> cartService.addCartItem(1L, createAddRequest(10L, 3)))
                 .satisfies(e -> assertThat(errorCodeOf(e)).isEqualTo(ErrorCode.CART_QUANTITY_EXCEEDED));
@@ -757,12 +761,12 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
 
         cartService.restoreCartItemsAfterCancel(1L, Map.of(10L, 15));
 
         ArgumentCaptor<CartItem> captor = ArgumentCaptor.forClass(CartItem.class);
-        verify(cartItemRepository).save(captor.capture());
+        verify(cartItemRepository).saveAndFlush(captor.capture());
         assertThat(captor.getValue().getQuantity()).isEqualTo(10);
     }
 
@@ -777,7 +781,8 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(cartItem));
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.of(500L));
+        when(cartItemRepository.findByIdForUpdate(500L)).thenReturn(Optional.of(cartItem));
 
         cartService.restoreCartItemsAfterCancel(1L, Map.of(10L, 5));
 
@@ -794,12 +799,12 @@ class CartServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(cartRepository.findByMemberId(1L)).thenReturn(Optional.of(cart));
         when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
-        when(cartItemRepository.findByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
+        when(cartItemRepository.findIdByCartIdAndBookId(100L, 10L)).thenReturn(Optional.empty());
 
         cartService.restoreCartItemsAfterCancel(1L, Map.of(10L, 5));
 
         ArgumentCaptor<CartItem> captor = ArgumentCaptor.forClass(CartItem.class);
-        verify(cartItemRepository).save(captor.capture());
+        verify(cartItemRepository).saveAndFlush(captor.capture());
         assertThat(captor.getValue().getQuantity()).isEqualTo(3);
     }
 

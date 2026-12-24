@@ -70,15 +70,15 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 
 | 기능&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Method | URL | 로그인&nbsp;&nbsp;&nbsp; | 보내는 값 | 돌려받는 값 | 에러 | 담당&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 | --- | --- | --- | :---: | --- | --- | --- | :---: |
-| 장바구니 조회 | GET | `/api/cart-items` | O | 없음 | cartId, items, totalCartPrice, summary (itemCount, totalProductPrice, paymentPrice) | 401 UNAUTHORIZED | 박제민 |
+| 장바구니 조회 | GET | `/api/cart-items` | O | 없음 | cartId, items[{cartItemId, bookId, bookTitle, imageUrl, price, quantity, totalPrice, available, statusMessage}], totalCartPrice, summary{itemCount, totalProductPrice, paymentPrice} | 401 UNAUTHORIZED | 박제민 |
 | 금액 요약 | GET | `/api/cart-items/summary` | O | cartItemIds (쿼리 `?cartItemIds=1,2`, 없으면 0원) | itemCount, totalProductPrice, paymentPrice | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND | 박제민 |
-| 상품 담기 | POST | `/api/cart-items` | O | bookId, quantity (1~10) | cartItemId | 400 INVALID_INPUT, 400 CART_QUANTITY_EXCEEDED, 401 UNAUTHORIZED, 404 MEMBER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 BOOK_NOT_ON_SALE, 409 OUT_OF_STOCK, 409 CONCURRENT_UPDATE | 박제민 |
+| 상품 담기 | POST | `/api/cart-items` | O | bookId, quantity (1~10) | cartItemId (숫자 하나) | 400 INVALID_INPUT, 400 CART_QUANTITY_EXCEEDED, 401 UNAUTHORIZED, 404 MEMBER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 BOOK_NOT_ON_SALE, 409 OUT_OF_STOCK, 409 CONCURRENT_UPDATE | 박제민 |
 | 수량 변경 | PATCH | `/api/cart-items/{cartItemId}` | O | cartItemId, quantity (1~10) | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND, 409 OUT_OF_STOCK, 409 BOOK_NOT_ON_SALE | 박제민 |
 | 개별 삭제 | DELETE | `/api/cart-items/{cartItemId}` | O | cartItemId | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND | 박제민 |
-| 선택 삭제 | DELETE | `/api/cart-items` | O | cartItemIds | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND | 박제민 |
+| 선택 삭제 | DELETE | `/api/cart-items` | O | cartItemIds (쿼리 `?cartItemIds=1,2`) | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND | 박제민 |
 | 품절·판매종료 삭제 | DELETE | `/api/cart-items/unavailable` | O | 없음 | 없음 (성공 메시지) | 401 UNAUTHORIZED | 박제민 |
 | 교재 세트 담기 | POST | `/api/cart-items/courses/{courseId}` | O | courseId | addedBookIds, soldOutBookIds, alreadyInCartBookIds | 400 INVALID_INPUT, 401 UNAUTHORIZED, 404 COURSE_NOT_FOUND, 404 MEMBER_NOT_FOUND | 구용진 |
-| 체크아웃 | POST | `/api/cart-items/checkout` | O | cartItemIds (쿼리 `?cartItemIds=1,2`) | 주문 검증된 장바구니 항목 목록 | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND, 409 OUT_OF_STOCK, 409 BOOK_NOT_ON_SALE | 박제민 |
+| 체크아웃 | POST | `/api/cart-items/checkout` | O | cartItemIds (쿼리 `?cartItemIds=1,2`) | [{cartItemId, bookId, bookTitle, imageUrl, price, quantity, totalPrice, available, statusMessage}] (주문할 수 있는지 확인된 항목 목록) | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 CART_ITEM_NOT_FOUND, 409 OUT_OF_STOCK, 409 BOOK_NOT_ON_SALE | 박제민 |
 | 결제 완료 항목 삭제 | DELETE | `/api/cart-items/payment-complete` | O | bookIds (쿼리 `?bookIds=1,2`) | 없음 (성공 메시지) | 400 INVALID_INPUT, 401 UNAUTHORIZED | 박제민 |
 
 ## 📦 주문·결제
@@ -89,10 +89,15 @@ STACKTION 교재 판매 서비스 백엔드 API 명세
 | 주문 목록 조회 | GET | `/api/orders` | O | page, size | content[{orderId, status, totalPrice, createdAt}], page, size, totalElements, totalPages | 400 INVALID_INPUT, 401 UNAUTHORIZED | 유하진 |
 | 주문 상세 조회 | GET | `/api/orders/{orderId}` | O | orderId | orderId, status, totalPrice, createdAt, items[{orderItemId, bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND | 유하진 |
 | 주문 결제 | POST | `/api/orders/{orderId}/payment` | O | orderId, amount (1 이상, 주문 총 금액과 같아야 성공) | orderId, status, totalPrice, items[{bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 401 UNAUTHORIZED, 402 PAYMENT_AMOUNT_MISMATCH, 403 FORBIDDEN, 404 ORDER_NOT_FOUND, 409 INVALID_ORDER_STATUS, 409 CONCURRENT_UPDATE | 박제민 |
-| 주문 취소 | POST | `/api/orders/{orderId}/cancel` | O | orderId, reason | orderId, status, totalPrice, items[{bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 INVALID_ORDER_STATUS, 409 CONCURRENT_UPDATE | 박제민 |
-| 결제 기록 조회 | GET | `/api/orders/{orderId}/payment` | O | orderId | orderId, status, deliveryStatus, paidAmount, refundAmount, paidAt | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND | 박제민 |
-| 배송 시작 (관리자) | POST | `/api/admin/orders/{orderId}/delivery/start` | O | orderId | orderId, orderStatus, deliveryStatus, paidAt | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND, 409 INVALID_ORDER_STATUS | 박제민 |
-| 배송 완료 (관리자) | POST | `/api/admin/orders/{orderId}/delivery/complete` | O | orderId | orderId, orderStatus, deliveryStatus, paidAt | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND, 409 INVALID_ORDER_STATUS | 박제민 |
+| 주문 취소 | POST | `/api/orders/{orderId}/cancel` | O | orderId, reason (생략 가능, 200자 이하) | orderId, status, totalPrice, items[{bookId, title, quantity, orderPrice}] | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND, 404 BOOK_NOT_FOUND, 409 INVALID_ORDER_STATUS, 409 CONCURRENT_UPDATE | 박제민 |
+| 결제 기록 조회 | GET | `/api/orders/{orderId}/payment` | O | orderId | orderId, status, deliveryStatus, paidAmount, refundAmount, paidAt, cancelReason | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND | 박제민 |
+| 배송 시작 (관리자) | POST | `/api/admin/orders/{orderId}/delivery/start` | O | orderId | orderId, orderStatus, deliveryStatus, paidAt | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND, 409 INVALID_ORDER_STATUS, 409 CONCURRENT_UPDATE | 박제민 |
+| 배송 완료 (관리자) | POST | `/api/admin/orders/{orderId}/delivery/complete` | O | orderId | orderId, orderStatus, deliveryStatus, paidAt | 400 INVALID_INPUT, 401 UNAUTHORIZED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND, 409 INVALID_ORDER_STATUS, 409 CONCURRENT_UPDATE | 박제민 |
+
+- 주문 상태(`status`): `PENDING_PAYMENT`(결제대기) → `PAID`(결제완료), 취소하면 `CANCELLED`
+- 배송 상태(`deliveryStatus`): `READY`(배송 대기) → `SHIPPING`(배송 중) → `DELIVERED`(배송 완료), 결제 전이면 `null`. 배송 중부터는 취소할 수 없어요.
+- 결제대기 주문은 15분이 지나면 서버가 자동으로 취소해요. 이때 `cancelReason`은 `"결제 시간 초과로 자동 취소"`예요.
+- `cancelReason`은 취소하지 않았거나 사유 없이 취소하면 `null`이에요.
 
 ## ⭐ 리뷰
 

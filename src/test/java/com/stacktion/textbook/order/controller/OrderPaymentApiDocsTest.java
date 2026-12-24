@@ -48,6 +48,10 @@ class OrderPaymentApiDocsTest {
             post | /api/orders/{orderId}/cancel | 404 | 없는 교재 | BOOK_NOT_FOUND
             post | /api/orders/{orderId}/cancel | 409 | 처리할 수 없는 주문 상태 | INVALID_ORDER_STATUS
             get | /api/orders/{orderId}/payment | 403 | 남의 주문 | FORBIDDEN
+            post | /api/admin/orders/{orderId}/delivery/start | 409 | 동시 요청 충돌 | CONCURRENT_UPDATE
+            post | /api/admin/orders/{orderId}/delivery/start | 400 | 값 형식 오류 | INVALID_INPUT
+            post | /api/admin/orders/{orderId}/delivery/complete | 409 | 동시 요청 충돌 | CONCURRENT_UPDATE
+            post | /api/admin/orders/{orderId}/delivery/complete | 400 | 값 형식 오류 | INVALID_INPUT
             get | /api/orders/{orderId}/payment | 404 | 없는 주문 | ORDER_NOT_FOUND
             """)
     @DisplayName("오류 예시의 에러 코드가 맞다")

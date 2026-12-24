@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
  * - paidAmount   : 결제한 금액 (결제 전이면 0)
  * - refundAmount : 결제 후 취소해서 돌려받은 금액 (없으면 0)
  * - deliveryStatus : READY(배송 대기) / SHIPPING(배송 중) / DELIVERED(배송 완료), 결제 전이면 null
+ * - cancelReason : 취소 사유 (취소하지 않았거나 사유가 없으면 null, 자동 취소면 "결제 시간 초과로 자동 취소")
  */
 public record PaymentInfoResponse(
         Long orderId,
@@ -15,7 +16,8 @@ public record PaymentInfoResponse(
         String deliveryStatus,
         int paidAmount,
         int refundAmount,
-        LocalDateTime paidAt
+        LocalDateTime paidAt,
+        String cancelReason
 ) {
 
     public static PaymentInfoResponse from(Order order) {
@@ -26,6 +28,7 @@ public record PaymentInfoResponse(
                 delivery,
                 order.getPaidAmount(),
                 order.getRefundAmount(),
-                order.getPaidAt());
+                order.getPaidAt(),
+                order.getCancelReason());
     }
 }
