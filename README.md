@@ -161,6 +161,8 @@ MySQL
 | [API 명세](docs/API.md) | 전체 API의 요청·응답·에러 코드 |
 | [요구사항 명세서](docs/design/requirements.md) | 기능·비기능 요구사항과 확인 결과 |
 | [인증·권한 설계](docs/design/auth-design.md) | JWT, 권한, 접근 규칙 |
+| [사용자 시나리오](docs/design/user-scenario.md) | 회원가입부터 주문·결제·배송·리뷰까지 사용자 흐름과 예외 시나리오 |
+| [주문 상태 전환](docs/design/order-state-transition.md) | 주문·배송 상태와 전환 조건, 금지 전환 |
 | [ADR-001](docs/adr/ADR-001-stock-concurrency.md) | 재고 동시성 제어 방식 비교와 선택 |
 | [ADR-002](docs/adr/ADR-002-order-payment-transaction.md) | 주문·결제 트랜잭션 범위와 롤백 기준 |
 | [k6 실행 방법](k6/README.md) | 부하 테스트 준비와 실행 |
