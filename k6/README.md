@@ -1,6 +1,6 @@
 # k6 주문 API 부하 테스트
 
-같은 교재에 주문이 짧은 순간에 몰릴 때, 실제 HTTP API(`POST /api/orders`)에서도 아래 두 가지가 지켜지는지 확인하는 스크립트
+같은 교재에 주문이 짧은 순간에 몰릴 때, 실제 HTTP API(`POST /api/orders`)에서도 아래 두 가지가 지켜지는지 확인하는 스크립트예요.
 
 - **NFR-01**: 초과 판매 0건
 - **NFR-02**: 재고 락 대기 최대 3초
@@ -17,7 +17,7 @@ winget install k6 --source winget
 
 ### 측정용 서버 설정
 
-`application-local.yml`에 아래 설정을 추가하고 서버를 실행해요. 측정이 끝나면 지우세요.
+`application-local.yml`의 이미 있는 `spring:`, `app:` 아래에 아래 설정을 합쳐 넣고 서버를 실행해요. 그대로 붙여 넣으면 키가 중복돼 서버가 켜지지 않아요. 측정이 끝나면 지우세요.
 
 ```yaml
 spring:
@@ -38,13 +38,14 @@ server:
 
 ### 테스트 계정과 교재
 
-1. 서버를 켠 상태에서 테스트 계정을 가입시켜요. Swagger UI(`/swagger-ui/index.html`)의 회원가입 API를 써도 돼요.
+1. 서버를 켠 상태에서 테스트 계정을 가입시켜요. Swagger UI(`/swagger-ui.html`)의 회원가입 API를 써도 돼요.
    ```
    curl -X POST http://localhost:8080/api/members/signup -H "Content-Type: application/json" -d "{\"email\":\"k6@test.com\",\"password\":\"test1234\",\"name\":\"k6\"}"
    ```
 2. [`setup.sql`](setup.sql)의 **① 테스트 교재 만들기**를 실행하고, 마지막 SELECT로 교재 ID를 확인해요.
 
 ## 2. 실행
+- Windows cmd 기준
 
 ```
 k6 run -e VUS=1000 -e BOOK_ID=<교재ID> -e SPREAD=3 k6/order-load.js
@@ -74,6 +75,7 @@ k6 run -e VUS=1000 -e BOOK_ID=<교재ID> -e SPREAD=3 k6/order-load.js
 - 0건인 지표는 결과에 나오지 않아요.
 - `iteration_duration`에는 SPREAD로 기다린 시간이 섞여 있어요.
 - 재고부족(409)도 `http_req_failed`에 실패로 잡혀요.
+- `order_other_error`가 전부 401이면 테스트 계정 가입을 확인하세요.
 
 ### 오류 원인 세기 (선택)
 

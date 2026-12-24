@@ -33,8 +33,8 @@ export function setup() {
 
 // 사람마다 실행: setup이 return한 값이 token으로 들어와요
 export default function (token) {
-  if(SPREAD > 0) {
-    sleep(Math.random() * SPREAD)
+  if (SPREAD > 0) {
+    sleep(Math.random() * SPREAD);
   }
   const res = http.post(
     BASE + '/api/orders',

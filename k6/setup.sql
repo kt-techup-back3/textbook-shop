@@ -1,19 +1,20 @@
 -- k6 주문 부하 테스트용 SQL (로컬 DB 전용)
 -- 테스트 계정 k6@test.com 은 회원가입 API로 먼저 만들어 주세요 (k6/README.md 참고).
 -- 테스트 교재는 author = 'k6' 로 구분해요.
+-- MySQL Workbench는 Safe Updates 때문에 ②·③이 막힐 수 있어요. 먼저 SET SQL_SAFE_UPDATES = 0; 을 실행하세요.
 
 -- ============================================================
 -- ① 테스트 교재 만들기 (처음 한 번)
 -- ============================================================
-INSERT INTO books (title, author, category, price, stock_quantity, status)
-VALUES ('k6-재고충분-1', 'k6', '부하테스트', 10000, 10000, 'ON_SALE'),
-       ('k6-재고충분-2', 'k6', '부하테스트', 10000, 10000, 'ON_SALE'),
-       ('k6-재고충분-3', 'k6', '부하테스트', 10000, 10000, 'ON_SALE'),
-       ('k6-재고충분-4', 'k6', '부하테스트', 10000, 10000, 'ON_SALE'),
-       ('k6-재고충분-5', 'k6', '부하테스트', 10000, 10000, 'ON_SALE'),
-       ('k6-재고100-1',  'k6', '부하테스트', 10000, 100,   'ON_SALE'),
-       ('k6-재고100-2',  'k6', '부하테스트', 10000, 100,   'ON_SALE'),
-       ('k6-재고100-3',  'k6', '부하테스트', 10000, 100,   'ON_SALE');
+INSERT INTO books (title, author, category, price, stock_quantity, status, created_at, updated_at)
+VALUES ('k6-재고충분-1', 'k6', '부하테스트', 10000, 10000, 'ON_SALE', NOW(), NOW()),
+       ('k6-재고충분-2', 'k6', '부하테스트', 10000, 10000, 'ON_SALE', NOW(), NOW()),
+       ('k6-재고충분-3', 'k6', '부하테스트', 10000, 10000, 'ON_SALE', NOW(), NOW()),
+       ('k6-재고충분-4', 'k6', '부하테스트', 10000, 10000, 'ON_SALE', NOW(), NOW()),
+       ('k6-재고충분-5', 'k6', '부하테스트', 10000, 10000, 'ON_SALE', NOW(), NOW()),
+       ('k6-재고100-1',  'k6', '부하테스트', 10000, 100,   'ON_SALE', NOW(), NOW()),
+       ('k6-재고100-2',  'k6', '부하테스트', 10000, 100,   'ON_SALE', NOW(), NOW()),
+       ('k6-재고100-3',  'k6', '부하테스트', 10000, 100,   'ON_SALE', NOW(), NOW());
 
 -- 교재 ID 확인 (k6 실행 때 BOOK_ID 로 사용)
 SELECT book_id, title, stock_quantity, status FROM books WHERE author = 'k6' ORDER BY book_id;
