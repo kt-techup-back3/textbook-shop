@@ -26,7 +26,7 @@ class CourseBookCartApiDocsTest {
 
     @ParameterizedTest(name = "{0} {1} → {2}")
     @CsvSource(delimiter = '|', textBlock = """
-            post | /api/cart-items/courses/{courseId} | 200 400 401 404
+            post | /api/cart-items/courses/{courseId} | 200 400 401 404 409
             """)
     @DisplayName("API마다 성공·오류 응답 코드가 모두 문서에 나온다")
     void allResponsesDocumented(String method, String path, String codes) throws Exception {
@@ -42,6 +42,7 @@ class CourseBookCartApiDocsTest {
             post | /api/cart-items/courses/{courseId} | 400 | 잘못된 과정 ID 타입 | INVALID_INPUT
             post | /api/cart-items/courses/{courseId} | 404 | 없는 과정 | COURSE_NOT_FOUND
             post | /api/cart-items/courses/{courseId} | 404 | 없는 회원 | MEMBER_NOT_FOUND
+            post | /api/cart-items/courses/{courseId} | 409 | 동시 담기 충돌 | CONCURRENT_UPDATE
             """)
     @DisplayName("오류 예시의 에러 코드가 맞다")
     void errorExamples(String method, String path, String status, String name, String code) throws Exception {
