@@ -48,6 +48,13 @@ public final class SwaggerExamples {
             }
             """;
 
+    public static final String CART_ITEM_NOT_FOUND = """
+            {"success": false,
+             "data": { "code" : "CART_ITEM_NOT_FOUND"},
+             "message": "장바구니 상품을 찾을 수 없습니다."
+            }
+            """;
+
     public static final String CONCURRENT_UPDATE = """
             {"success": false,
              "data": { "code" : "CONCURRENT_UPDATE"},
