@@ -1,6 +1,6 @@
 # STACKTION 인증·권한 설계
 
-> 작성: 진형민 · 2026-12-21 · 기준: develop (12/21)
+> 작성: 진형민 · 2026-12-21 (수정 2026-12-29) · 기준: develop 610b15f
 
 로그인은 JWT, 비밀번호는 BCrypt로 저장하고, 역할은 USER와 ADMIN 두 가지예요. 관리자 API는 URL 단위로, 남의 주문·리뷰는 서비스에서 본인 확인으로 막아요.
 
@@ -51,7 +51,7 @@ flowchart TD
 | --- | --- | --- |
 | 비로그인 | - | 교재·과정·리뷰 조회(GET), 회원가입, 로그인 |
 | USER | 회원가입 API (항상 USER로 저장) | 장바구니, 주문·결제·취소, 리뷰 작성·수정·삭제, 내 정보·내 리뷰 조회 |
-| ADMIN | 서버 시작 시 `AdminAccountInitializer`가 설정값으로 1개 생성. 회원가입으로는 만들 수 없음 | USER 기능 + `/api/admin/**` (교재 등록·수정·판매 상태·재고) + 남의 리뷰 삭제 |
+| ADMIN | 서버 시작 시 `AdminAccountInitializer`가 설정값으로 1개 생성. 회원가입으로는 만들 수 없음 | USER 기능 + `/api/admin/**` (교재 등록·수정·판매 상태·재고, 배송 상태) + 남의 리뷰 삭제 |
 
 **1겹: URL 규칙** (위에서부터 먼저 맞는 규칙이 적용)
 
@@ -69,6 +69,7 @@ flowchart TD
 | --- | --- | --- |
 | 주문 상세 조회 | `OrderQueryService` | 403 FORBIDDEN |
 | 주문 결제·취소 | `OrderPaymentService.findMyOrder` (주문 행을 잠그면서 확인) | 403 FORBIDDEN |
+| 결제 기록 조회 | `OrderPaymentService` | 403 FORBIDDEN |
 | 장바구니 항목 수정·삭제·금액 요약·체크아웃 | `CartService` | 403 FORBIDDEN |
 | 리뷰 작성 | `ReviewService` (내가 산 주문 상품인지, 결제완료인지) | 403 FORBIDDEN, 403 PURCHASE\_REQUIRED |
 | 리뷰 수정 | `ReviewService` (작성자 본인만) | 403 FORBIDDEN |
@@ -78,7 +79,7 @@ flowchart TD
 
 ## API별 권한 표
 
-팀 전체 구현 API 34개 중 누구나 9개, 로그인 20개, 관리자 5개예요. 기준은 `docs/API.md`(12/21 develop)이고, 표에는 인증·권한 관련 오류만 적었어요.
+팀 전체 구현 API 37개 중 누구나 9개, 로그인 21개, 관리자 7개예요. 기준은 `docs/API.md`(12/24 develop)이고, 표에는 인증·권한 관련 오류만 적었어요.
 
 | 영역 | API | 접근 | 권한 오류 | 담당 |
 | --- | --- | --- | --- | --- |
@@ -95,7 +96,8 @@ flowchart TD
 | 주문 | `POST /api/orders` 주문 생성 | 로그인 | 401 | 진형민 |
 | 주문 | `GET /api/orders` 목록 | 로그인 (내 주문만) | 401 | 유하진 |
 | 주문 | `GET /api/orders/{id}` 상세 | 로그인 + 본인 주문 | 401, 403 | 유하진 |
-| 주문 | `POST /api/orders/{id}/payment` 결제, `POST .../cancel` 취소 | 로그인 + 본인 주문 | 401, 403 | 박제민 |
+| 주문 | `POST /api/orders/{id}/payment` 결제, `POST .../cancel` 취소, `GET .../payment` 결제 기록 | 로그인 + 본인 주문 | 401, 403 | 박제민 |
+| 배송(관리자) | `POST /api/admin/orders/{id}/delivery/start` 배송 시작, `POST .../complete` 배송 완료 | 관리자 | 401, 403 | 박제민 |
 | 리뷰 | `GET /api/books/{id}/reviews` 목록, `GET /api/reviews/{id}` 상세, `GET /api/books/{id}/ratings` 별점 | 누구나 | - | 유하진 |
 | 리뷰 | `POST /api/books/{id}/reviews` 작성 | 로그인 + 구매한 본인 | 401, 403, 403 PURCHASE\_REQUIRED | 유하진 |
 | 리뷰 | `PATCH /api/reviews/{id}` 수정 | 로그인 + 작성자 | 401, 403 | 유하진 |
@@ -153,6 +155,7 @@ Spring Security가 막는 401·403은 컨트롤러에 닿기 전에 나가서 `G
 | 테스트 | 확인하는 것 |
 | --- | --- |
 | `AdminAuthorizationTest` | 관리자 API: 토큰 없음 401, USER 403, ADMIN 200 |
+| `JwtForgeryTest` | 권한 변경, 회원 번호 변경, 다른 키, 서명 삭제, none, 만료 토큰 6가지 모두 401 |
 | `MemberServiceTest` | 비밀번호가 암호화되어 저장되고 역할은 USER, 가입 안 된 이메일·틀린 비밀번호는 LOGIN\_FAILED 401 + 토큰 발급 안 함 |
 | `MemberControllerTest` | 토큰 없음·잘못된 토큰 401, 회원가입 → 로그인 → 받은 토큰으로 내 정보 조회 200 |
 | `AdminBookControllerTest`, `AdminBookStockControllerTest` | 교재·재고 관리자 API의 401·403 |
