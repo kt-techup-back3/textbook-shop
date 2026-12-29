@@ -7,6 +7,7 @@ import com.stacktion.textbook.cart.dto.CartItemResponse;
 import com.stacktion.textbook.cart.dto.CartQuantityUpdateRequest;
 import com.stacktion.textbook.cart.dto.CartResponse;
 import com.stacktion.textbook.cart.dto.CartSummaryResponse;
+import com.stacktion.textbook.global.config.CartItemOwnerErrors;
 import com.stacktion.textbook.global.config.LoginRequiredErrors;
 import com.stacktion.textbook.global.config.SwaggerExamples;
 import com.stacktion.textbook.global.response.ApiResponse;
@@ -55,13 +56,6 @@ public interface CartApi {
             {"success": false,
              "data": { "code" : "MEMBER_NOT_FOUND"},
              "message": "회원을 찾을 수 없습니다."
-            }
-            """;
-
-    String CART_ITEM_NOT_FOUND = """
-            {"success": false,
-             "data": { "code" : "CART_ITEM_NOT_FOUND"},
-             "message": "장바구니 상품을 찾을 수 없습니다."
             }
             """;
 
@@ -128,18 +122,9 @@ public interface CartApi {
                     content = @Content(mediaType = "application/json",
                             examples = {
                                     @ExampleObject(name = "잘못된 cartItemIds", value = SwaggerExamples.INVALID_INPUT)
-                            })),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "다른 회원의 장바구니 항목",
-                    content = @Content(mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(name = "남의 항목", value = SwaggerExamples.FORBIDDEN)
-                            })),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없는 장바구니 항목",
-                    content = @Content(mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(name = "없는 항목", value = CART_ITEM_NOT_FOUND)
                             }))
     })
+    @CartItemOwnerErrors
     ApiResponse<CartSummaryResponse> getCartSummary(Long memberId, List<Long> cartItemIds);
 
     @Operation(summary = "장바구니 수량 변경", description = "수량은 1 ~ 10권까지 바꿀 수 있습니다.")
@@ -153,16 +138,6 @@ public interface CartApi {
                                     @ExampleObject(name = "한 번에 10권 초과", value = QUANTITY_TOO_LARGE),
                                     @ExampleObject(name = "값 형식 오류", value = SwaggerExamples.INVALID_INPUT)
                             })),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "다른 회원의 장바구니 항목",
-                    content = @Content(mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(name = "남의 항목", value = SwaggerExamples.FORBIDDEN)
-                            })),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없는 장바구니 항목",
-                    content = @Content(mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(name = "없는 항목", value = CART_ITEM_NOT_FOUND)
-                            })),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "판매 중이 아닌 교재, 재고 부족",
                     content = @Content(mediaType = "application/json",
                             examples = {
@@ -170,6 +145,7 @@ public interface CartApi {
                                     @ExampleObject(name = "재고 부족", value = OUT_OF_STOCK)
                             }))
     })
+    @CartItemOwnerErrors
     ApiResponse<Void> updateQuantity(Long memberId, Long cartItemId, CartQuantityUpdateRequest request);
 
     @Operation(summary = "장바구니 항목 단건 삭제")
@@ -180,18 +156,9 @@ public interface CartApi {
                     content = @Content(mediaType = "application/json",
                             examples = {
                                     @ExampleObject(name = "값 형식 오류", value = SwaggerExamples.INVALID_INPUT)
-                            })),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "다른 회원의 장바구니 항목",
-                    content = @Content(mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(name = "남의 항목", value = SwaggerExamples.FORBIDDEN)
-                            })),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없는 장바구니 항목",
-                    content = @Content(mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(name = "없는 항목", value = CART_ITEM_NOT_FOUND)
                             }))
     })
+    @CartItemOwnerErrors
     ApiResponse<Void> deleteCartItem(Long memberId, Long cartItemId);
 
     @Operation(summary = "장바구니 항목 선택 삭제", description = "(?cartItemIds=1,2,3)")
@@ -202,18 +169,9 @@ public interface CartApi {
                     content = @Content(mediaType = "application/json",
                             examples = {
                                     @ExampleObject(name = "잘못된 cartItemIds", value = SwaggerExamples.INVALID_INPUT)
-                            })),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "다른 회원의 장바구니 항목",
-                    content = @Content(mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(name = "남의 항목", value = SwaggerExamples.FORBIDDEN)
-                            })),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없는 장바구니 항목",
-                    content = @Content(mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(name = "없는 항목", value = CART_ITEM_NOT_FOUND)
                             }))
     })
+    @CartItemOwnerErrors
     ApiResponse<Void> deleteCartItems(Long memberId, List<Long> cartItemIds);
 
     @Operation(summary = "품절 / 판매종료 상품 일괄 삭제")
@@ -233,16 +191,6 @@ public interface CartApi {
                             examples = {
                                     @ExampleObject(name = "잘못된 cartItemIds", value = SwaggerExamples.INVALID_INPUT)
                             })),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "다른 회원의 장바구니 항목",
-                    content = @Content(mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(name = "남의 항목", value = SwaggerExamples.FORBIDDEN)
-                            })),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없는 장바구니 항목",
-                    content = @Content(mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(name = "없는 항목", value = CART_ITEM_NOT_FOUND)
-                            })),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "판매 중이 아닌 교재, 재고 부족",
                     content = @Content(mediaType = "application/json",
                             examples = {
@@ -250,11 +198,11 @@ public interface CartApi {
                                     @ExampleObject(name = "재고 부족", value = OUT_OF_STOCK)
                             }))
     })
+    @CartItemOwnerErrors
     ApiResponse<List<CartItemResponse>> checkoutSelectedItems(Long memberId, List<Long> cartItemIds);
 
     @Operation(summary = "결제 완료된 교재 장바구니 비우기",
             description = "결제 완료 후 호출합니다. (?bookIds=1,2)")
-    @LoginRequiredErrors
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "삭제 성공"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "bookIds 누락 또는 형식 오류",
@@ -263,5 +211,6 @@ public interface CartApi {
                                     @ExampleObject(name = "잘못된 bookIds", value = SwaggerExamples.INVALID_INPUT)
                             }))
     })
+    @LoginRequiredErrors
     ApiResponse<Void> clearAfterPayment(Long memberId, List<Long> bookIds);
 }
